@@ -9,6 +9,8 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
+	"syscall"
 	"time"
 
 	"codeberg.org/readeck/go-readability/v2"
@@ -20,6 +22,9 @@ type Fetcher struct {
 	client    *http.Client
 	limitSize int64
 	userAgent string
+	// isBlocked は、つなぐ直前に宛先の IP を受け取り、つないではいけない宛先なら true を返す。
+	// NewFetcher が isBlockedAddr を入れる。nil のときは、どの宛先にもつながない
+	isBlocked func(netip.Addr) bool
 }
 
 // FetchResult は取得できた記事。
@@ -51,6 +56,7 @@ const (
 	FetchNotHTML                                   // Content-Type が HTML ではない（ヘッダーがないときも含む）
 	FetchTooLarge                                  // 応答がサイズの上限を超えた
 	FetchContentNotFound                           // HTML から記事の本文を見つけられなかった
+	FetchBlockedAddress                            // 宛先がサーバーの内側（ループバックやプライベートなど）なので、つながなかった
 )
 
 // FetchError は Fetch が返す、利用者に理由を見せられる失敗。
@@ -98,18 +104,85 @@ func (k FetchErrorKind) String() string {
 		return "too large"
 	case FetchContentNotFound:
 		return "no readable content"
+	case FetchBlockedAddress:
+		return "blocked address"
 	default:
 		return "unknown"
 	}
 }
 
 // NewFetcher は既定の設定（タイムアウト10秒、サイズの上限5MB）の Fetcher を作る。
+// 作った Fetcher は、サーバーの内側の宛先（isBlockedAddr が断る宛先）にはつながない。
 func NewFetcher() *Fetcher {
-	return &Fetcher{
-		client:    &http.Client{Timeout: fetchTimeoutSec * time.Second},
+	f := &Fetcher{
 		limitSize: fetchLimitSizeByte,
 		userAgent: fetchUserAgent,
+		isBlocked: isBlockedAddr,
 	}
+
+	// Control に渡した関数は、名前解決が済んで IP が決まったあと、つなぐ直前に毎回呼ばれる。
+	// 転送でつなぎ直すときも呼ばれるので、URL のホスト名を見るだけでは防げない宛先も確かめられる
+	dialer := &net.Dialer{Control: f.checkAddr}
+
+	// 既定の Transport の設定を写して、2つだけ変える。
+	// 環境変数のプロキシは使わない。プロキシを通すと、Control が見る IP がプロキシのものになり、確かめる意味がなくなる
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.DialContext = dialer.DialContext
+
+	f.client = &http.Client{
+		Timeout:   fetchTimeoutSec * time.Second,
+		Transport: transport,
+	}
+
+	return f
+}
+
+// errBlockedAddr は、つないではいけない宛先だったときに checkAddr が返すエラー。
+// transportError がこれを見つけて FetchBlockedAddress にする。
+var errBlockedAddr = errors.New("blocked address")
+
+// checkAddr は net.Dialer の Control に渡す関数。つなぐ直前の宛先を f.isBlocked で確かめる。
+// address は "127.0.0.1:8080" や "[::1]:8080" のように、名前解決が済んだ IP とポート。
+//
+// f.isBlocked は呼ばれるたびに読むので、Fetcher を作ったあとで差し替えても効く。
+// nil のときは、確かめる手段がないので、どの宛先も断る。
+func (f *Fetcher) checkAddr(network, address string, _ syscall.RawConn) error {
+	addrPort, err := netip.ParseAddrPort(address)
+	if err != nil {
+		// IP として読めない宛先は、確かめられないので断る
+		return fmt.Errorf("%w: cannot parse %q", errBlockedAddr, address)
+	}
+
+	if f.isBlocked == nil || f.isBlocked(addrPort.Addr()) {
+		return errBlockedAddr
+	}
+
+	return nil
+}
+
+// cgnatPrefix は、通信事業者が内側で使う範囲（RFC 6598）。
+// netip.Addr にはこの範囲を判定するメソッドがないので、範囲を自分で持つ。
+var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
+
+// isBlockedAddr は、addr が取得でつないではいけない宛先（サーバーの内側）なら true を返す。
+// 断るのは、ループバック、プライベート、リンクローカル、未指定、CGNAT、マルチキャスト。
+func isBlockedAddr(addr netip.Addr) bool {
+	// 中身のない値（netip.Addr{}）は、下のどの判定も false になる。通さずに断る
+	if !addr.IsValid() {
+		return true
+	}
+
+	// ::ffff:127.0.0.1 のように IPv6 の形で書いた IPv4 を、中の IPv4 に戻す。
+	// 戻さないと、下の判定が IPv6 のアドレスとして見るので、ループバックでも false になる
+	addr = addr.Unmap()
+
+	return addr.IsLoopback() ||
+		addr.IsPrivate() ||
+		addr.IsLinkLocalUnicast() ||
+		addr.IsUnspecified() ||
+		addr.IsMulticast() ||
+		cgnatPrefix.Contains(addr)
 }
 
 // Fetch は rawURL のページを取得して、記事の題と本文を返す。
@@ -207,6 +280,11 @@ func transportError(err error) error {
 	// キャンセルは利用者に見せる失敗ではないので、そのまま返す
 	if errors.Is(err, context.Canceled) {
 		return err
+	}
+
+	// つなぐ直前に checkAddr が断った
+	if errors.Is(err, errBlockedAddr) {
+		return &FetchError{Kind: FetchBlockedAddress, Err: err}
 	}
 
 	// 時間切れ。client の Timeout でも、ctx の期限でも Timeout() が真になる

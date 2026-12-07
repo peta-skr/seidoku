@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		got, err := f.Fetch(ctx, srv.URL)
 		if err != nil {
@@ -102,7 +103,7 @@ func TestFetch(t *testing.T) {
 
 				ctx := t.Context()
 
-				f := NewFetcher()
+				f := newTestFetcher()
 
 				_, err := f.Fetch(ctx, srv.URL)
 				if err == nil {
@@ -155,7 +156,7 @@ func TestFetch(t *testing.T) {
 
 				ctx := t.Context()
 
-				f := NewFetcher()
+				f := newTestFetcher()
 
 				_, err := f.Fetch(ctx, srv.URL)
 
@@ -195,7 +196,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		_, err := f.Fetch(ctx, srv.URL)
 		if err == nil {
@@ -237,7 +238,7 @@ func TestFetch(t *testing.T) {
 
 				ctx := t.Context()
 
-				f := NewFetcher()
+				f := newTestFetcher()
 				f.limitSize = tt.limitSize
 
 				_, err := f.Fetch(ctx, srv.URL)
@@ -281,7 +282,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		got, err := f.Fetch(ctx, srv.URL+"/old")
 		if err != nil {
@@ -307,7 +308,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		_, err := f.Fetch(ctx, srv.URL)
 		if err != nil {
@@ -328,7 +329,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		_, err := f.Fetch(ctx, url)
 		if err == nil {
@@ -354,7 +355,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 		f.client.Timeout = 50 * time.Millisecond
 
 		_, err := f.Fetch(ctx, srv.URL)
@@ -386,7 +387,7 @@ func TestFetch(t *testing.T) {
 
 		ctx := t.Context()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 		f.client.Timeout = 50 * time.Millisecond
 
 		_, err := f.Fetch(ctx, srv.URL)
@@ -417,7 +418,7 @@ func TestFetch(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		f := NewFetcher()
+		f := newTestFetcher()
 
 		_, err := f.Fetch(ctx, srv.URL)
 		if err == nil {
@@ -434,4 +435,300 @@ func TestFetch(t *testing.T) {
 		}
 	})
 
+}
+
+// isBlockedAddr のテストケース。
+// input は netip.ParseAddr に渡す IP アドレスの文字列、want は isBlockedAddr が返す値（true なら断る）。
+// ネットワークは使わない。つなぐ直前に確かめる部分は、httptest を使う別のテストで見る。
+var isBlockedAddrTests = []struct {
+	name  string
+	input string
+	want  bool
+}{
+	// 断る：種類ごとの代表
+	{
+		name:  "ループバックは断る",
+		input: "127.0.0.1",
+		want:  true,
+	},
+	{
+		name:  "IPv6のループバックは断る",
+		input: "::1",
+		want:  true,
+	},
+	{
+		name:  "プライベート（10.0.0.0/8）は断る",
+		input: "10.0.0.1",
+		want:  true,
+	},
+	{
+		name:  "プライベート（192.168.0.0/16）は断る",
+		input: "192.168.1.1",
+		want:  true,
+	},
+	{
+		name:  "IPv6のプライベート（fc00::/7）は断る",
+		input: "fd00::1",
+		want:  true,
+	},
+	{
+		name:  "リンクローカルは断る（クラウドのメタデータの宛先）",
+		input: "169.254.169.254",
+		want:  true,
+	},
+	{
+		name:  "IPv6のリンクローカルは断る",
+		input: "fe80::1",
+		want:  true,
+	},
+	{
+		name:  "未指定は断る",
+		input: "0.0.0.0",
+		want:  true,
+	},
+	{
+		name:  "IPv6の未指定は断る",
+		input: "::",
+		want:  true,
+	},
+	{
+		name:  "CGNAT（100.64.0.0/10）は断る",
+		input: "100.64.0.1",
+		want:  true,
+	},
+	{
+		name:  "マルチキャストは断る",
+		input: "224.0.0.1",
+		want:  true,
+	},
+	{
+		name:  "IPv6のマルチキャストは断る",
+		input: "ff02::1",
+		want:  true,
+	},
+
+	// 範囲の境目：端のアドレスは範囲に入るので断り、1つ外は通す
+	{
+		name:  "プライベート（172.16.0.0/12）の最初のアドレスは断る",
+		input: "172.16.0.0",
+		want:  true,
+	},
+	{
+		name:  "プライベート（172.16.0.0/12）の1つ前は通す",
+		input: "172.15.255.255",
+		want:  false,
+	},
+	{
+		name:  "プライベート（172.16.0.0/12）の最後のアドレスは断る",
+		input: "172.31.255.255",
+		want:  true,
+	},
+	{
+		name:  "プライベート（172.16.0.0/12）の1つ後は通す",
+		input: "172.32.0.0",
+		want:  false,
+	},
+	{
+		name:  "CGNAT（100.64.0.0/10）の1つ前は通す",
+		input: "100.63.255.255",
+		want:  false,
+	},
+	{
+		name:  "CGNAT（100.64.0.0/10）の最後のアドレスは断る",
+		input: "100.127.255.255",
+		want:  true,
+	},
+	{
+		name:  "CGNAT（100.64.0.0/10）の1つ後は通す",
+		input: "100.128.0.0",
+		want:  false,
+	},
+
+	// 通す：普通の宛先
+	{
+		name:  "公開のアドレスは通す",
+		input: "8.8.8.8",
+		want:  false,
+	},
+	{
+		name:  "IPv6の公開のアドレスは通す",
+		input: "2001:4860:4860::8888",
+		want:  false,
+	},
+
+	// IPv6 の形で書いた IPv4（::ffff:a.b.c.d）。中の IPv4 で判定する
+	{
+		name:  "IPv6の形で書いたループバックは断る",
+		input: "::ffff:127.0.0.1",
+		want:  true,
+	},
+	{
+		name:  "IPv6の形で書いたプライベートは断る",
+		input: "::ffff:10.0.0.1",
+		want:  true,
+	},
+}
+
+func TestIsBlockedAddr(t *testing.T) {
+	for _, tt := range isBlockedAddrTests {
+		t.Run(tt.name, func(t *testing.T) {
+			addr, err := netip.ParseAddr(tt.input)
+			if err != nil {
+				t.Fatalf("netip.ParseAddr: %v", err)
+			}
+
+			got := isBlockedAddr(addr)
+
+			if got != tt.want {
+				t.Fatalf("isBlockedAddr(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+// つなぐ直前に宛先を確かめる部分のテスト。どの宛先を断るかの判定は TestIsBlockedAddr で見る。
+// どのケースも、対策がなければ取得できてしまうように、サーバーは動かしたままにする。
+func TestFetchBlockedAddress(t *testing.T) {
+	t.Run("内側の宛先は断る", func(t *testing.T) {
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(fetchTestPage))
+		}))
+		t.Cleanup(srv.Close)
+
+		ctx := t.Context()
+
+		// newTestFetcher ではなく、本番と同じ作り方の Fetcher を使う。
+		// httptest のサーバーは 127.0.0.1 に立つので、断られる
+		f := NewFetcher()
+
+		_, err := f.Fetch(ctx, srv.URL)
+		if err == nil {
+			t.Fatal("err = nil, want *FetchError")
+		}
+
+		var fe *FetchError
+		if !errors.As(err, &fe) {
+			t.Fatalf("err = %v, *FetchError ではない", err)
+		}
+		if fe.Kind != FetchBlockedAddress {
+			t.Errorf("Kind = %v, want %v", fe.Kind, FetchBlockedAddress)
+		}
+
+	})
+
+	t.Run("名前で渡しても断る", func(t *testing.T) {
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(fetchTestPage))
+		}))
+		t.Cleanup(srv.Close)
+
+		ctx := t.Context()
+
+		f := NewFetcher()
+
+		// URL のホスト名ではなく、名前解決のあとの IP を見ていることを確かめる。
+		// localhost は 127.0.0.1（と ::1）に解決される
+		_, err := f.Fetch(ctx, strings.Replace(srv.URL, "127.0.0.1", "localhost", 1))
+		if err == nil {
+			t.Fatal("err = nil, want *FetchError")
+		}
+
+		var fe *FetchError
+		if !errors.As(err, &fe) {
+			t.Fatalf("err = %v, *FetchError ではない", err)
+		}
+		if fe.Kind != FetchBlockedAddress {
+			t.Errorf("Kind = %v, want %v", fe.Kind, FetchBlockedAddress)
+		}
+
+	})
+
+	t.Run("転送先が内側なら断る", func(t *testing.T) {
+
+		mux := http.NewServeMux()
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "http://10.0.0.1/", http.StatusFound)
+		})
+
+		srv := httptest.NewServer(mux)
+		t.Cleanup(srv.Close)
+
+		ctx := t.Context()
+
+		// 最初の接続（127.0.0.1）は newTestFetcher なので通る。
+		// 転送先の 10.0.0.1 はプライベートなので、本番の判定で断られる
+		f := newTestFetcher()
+
+		_, err := f.Fetch(ctx, srv.URL)
+		if err == nil {
+			t.Fatal("err = nil, want *FetchError")
+		}
+
+		var fe *FetchError
+		if !errors.As(err, &fe) {
+			t.Fatalf("err = %v, *FetchError ではない", err)
+		}
+		if fe.Kind != FetchBlockedAddress {
+			t.Errorf("Kind = %v, want %v", fe.Kind, FetchBlockedAddress)
+		}
+
+	})
+
+	t.Run("判定が nil なら断る", func(t *testing.T) {
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(fetchTestPage))
+		}))
+		t.Cleanup(srv.Close)
+
+		ctx := t.Context()
+
+		// 判定を入れ忘れた Fetcher は、確かめずにつなぐのではなく、どこにもつながない。
+		// nil の関数を呼んで panic しないことも、このテストで分かる
+		f := NewFetcher()
+		f.isBlocked = nil
+
+		_, err := f.Fetch(ctx, srv.URL)
+		if err == nil {
+			t.Fatal("err = nil, want *FetchError")
+		}
+
+		var fe *FetchError
+		if !errors.As(err, &fe) {
+			t.Fatalf("err = %v, *FetchError ではない", err)
+		}
+		if fe.Kind != FetchBlockedAddress {
+			t.Errorf("Kind = %v, want %v", fe.Kind, FetchBlockedAddress)
+		}
+
+	})
+}
+
+// newTestFetcher は、httptest のサーバーにつなげる Fetcher を返す。
+// NewFetcher で作り、宛先の判定だけを isTestBlockedAddr に差し替える。ほかの設定は本番と同じ。
+func newTestFetcher() *Fetcher {
+
+	f := NewFetcher()
+	f.isBlocked = isTestBlockedAddr
+
+	return f
+}
+
+// isTestBlockedAddr は、テスト用の Fetcher に入れる宛先の判定。
+// ループバックだけを通し、ほかは本番の isBlockedAddr と同じ宛先を断る。
+// httptest のサーバーは 127.0.0.1 に立つので、ループバックを断るとテストからつなげない。
+func isTestBlockedAddr(addr netip.Addr) bool {
+	if addr.IsLoopback() {
+		return false
+	}
+
+	return isBlockedAddr(addr)
 }
