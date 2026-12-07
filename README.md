@@ -1,0 +1,151 @@
+# seidoku
+
+[![backend](https://github.com/peta-skr/seidoku/actions/workflows/backend.yml/badge.svg)](https://github.com/peta-skr/seidoku/actions/workflows/backend.yml)
+
+技術記事を読んでも、しばらくすると内容を思い出せない。この自分の困りごとを解くために作っている、個人開発の Web サービス。
+
+記事の URL を登録すると、その記事の仕組みや理由を問う「問い」が LLM で作られる。同じ問いを、読む前（問いだけを見る）、読みながら（答えを探して書き込む）、翌日以降（本文を閉じて思い出す）の三段階で使い、翌日以降は間隔反復のアルゴリズム（FSRS）で出題日を決める。
+
+> **状態（2026年12月7日時点）：開発中**
+>
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。記事の取得と登録の部品がテスト付きで動き、問いの生成、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
+
+## 使う流れと、今できているところ
+
+| | 流れ | 状態 |
+|---|---|---|
+| 1 | 記事の URL を入れると、本文とタイトルが保存される | 部品は実装済み（URL を整える、登録済みの記事を探す、ページを取得する、本文を Markdown 風の文字列にする、DB に登録する）。HTTP の API としてつなぐのはこれから |
+| 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | これから。プロンプトと根拠の照合は、[実際の資料7本で試した](experiments/question-trial/README.md) |
+| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | これから |
+| 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
+
+フェーズ1で作るものと作らないものは [docs/phase1-scope.md](docs/phase1-scope.md) にある。
+
+## 設計で考えたこと
+
+実装の前に、決めたことと、選ばなかった案とその理由を文書に残している。
+
+### 作る前に、実際の資料で試した
+
+技術記事、論文、公式ドキュメントの7本で問いを生成し、根拠の引用が本文に実在するかを機械的に照合した。
+
+- 30問に付いた根拠の引用93件は、すべて本文と一字一句一致した
+- 記事5本の20問を評価すると、そのまま使えるのは4問、根拠だけ直せば使えるのが8問、問い方や模範解答から直すのが8問だった（1問ごとの評価は Codex に任せ、自分は2本を読んで、問いが記事の内容に合っているかを確かめた）
+- 図や表、数式が本文の抽出で落ちることが分かり、最初に作る対象を技術記事だけに絞った
+
+誰がどの作業をしたか（自分、Claude Code、Codex）も記録している。→ [試行の記録](experiments/question-trial/README.md)、[評価](experiments/question-trial/evaluation.md)
+
+### 復習の方式は、ライブラリを動かして決めた
+
+SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決める前に動かして、次のことを確かめた。
+
+- go-fsrs は、前回の復習からの経過日数を UTC の日付の差で数える。日本時間の0時から9時に復習すると日数がずれ、思い出せたのに間隔が伸びなかった。ライブラリには、日本時間の日付をそのまま UTC の日付にして渡すと決めた
+- 1問に数分かかる問いなので、単語カードと同じ設定では復習が回らない。180日分を試算し、復習の上限が1日5問なら、読めるのは週2〜3本という目安を出した
+
+→ [ADR 0001：復習のスケジューリング方式](docs/adr/0001-scheduling.md)
+
+### 守りたい決まりは、DB の制約で持たせる
+
+- 根拠の引用と要点が、別々の問いのものどうしで結び付かないことを、アプリの確認ではなく複合 FK で縛る。アプリで確かめる形は、確かめ忘れると防げないため
+- 全員で共有するもの（記事、問い）と、人ごとのもの（書いた答え、復習の状態）を最初から分ける。フェーズ1の利用者は自分1人だが、公開するときに利用者を増やすだけで済むようにした
+
+→ [データモデル](docs/data-model.md)（ER 図と、選ばなかった持ち方の一覧がある）
+
+### 同じ記事を二度登録しないように、URL を整える
+
+`?utm_source=...` や `#見出し` が付いただけの URL を、同じ記事として扱う。
+
+- 落とすクエリは、追跡用と分かっている名前だけにした。落とし損ねても問いを二度作るだけで済むが、意味のあるクエリ（`?p=123` など）を落とすと、別の記事を同じ記事として扱ってしまうため
+- 整えた URL は、同じ記事かを比べるためだけに使う。本文の取得には、入力されたままの URL を使う。`www.` を外すなどで開けなくなるサイトがありうるため
+
+→ [データモデル 1章「URL の整え方」](docs/data-model.md)、[`backend/internal/urlnorm`](backend/internal/urlnorm/urlnorm.go)
+
+### 道具は、SQL とテストが見える形で選んだ
+
+- DB は sqlc と pgx で扱う。SQL を自分で書き、DB の制約をそのまま書けるため
+- ルーティングは標準の `net/http` を使う。フェーズ1の API の数なら足りるため
+- DB を使うテストは、テストごとに別のスキーマを作ってマイグレーションを当てる。`go test ./...` はパッケージを並行に流すので、スキーマを共有するとデータがぶつかるため
+
+→ [ADR 0002：リポジトリの構成とバックエンドの道具](docs/adr/0002-repository-and-backend-tools.md)
+
+サービス全体の企画（記事の選別、通知、インフラの費用、著作権への配慮）は [企画メモ](portfolio-plan.md) にある。
+
+<!-- ここに「AI の使い方」の節を書く（あとで自分で書く） -->
+
+## 実装済みのコード
+
+| 場所 | 中身 |
+|---|---|
+| [`backend/internal/urlnorm`](backend/internal/urlnorm/urlnorm.go) | 同じ記事かを比べるために URL を整える |
+| [`backend/internal/article/fetch.go`](backend/internal/article/fetch.go) | ページを取得して、記事の題と本文を取り出す。時間（10秒）とサイズ（5MB）に上限を置き、失敗は理由の種類（404、時間切れ、HTML でない、など）で返す |
+| [`backend/internal/article/markdown.go`](backend/internal/article/markdown.go) | 本文の HTML を、問いの生成に渡す Markdown 風の文字列にする。根拠の引用を本文と照合するので、本文にない文字（エスケープの `\` など）を足さない |
+| [`backend/internal/article/register.go`](backend/internal/article/register.go) | 記事と入力された URL の2行を、1つのトランザクションで登録する |
+| [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
+| [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
+| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `/healthz` だけ |
+
+入り口の `cmd/server` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。
+
+## 技術スタック
+
+| | 今使っているもの | これから足すもの |
+|---|---|---|
+| バックエンド | Go、標準の `net/http` | go-fsrs（FSRS-6）、LLM の API |
+| データベース | PostgreSQL 16、pgx、sqlc、goose | |
+| 本文の抽出 | go-readability、html-to-markdown | |
+| フロントエンド | | Next.js |
+| 開発と CI | Docker Compose、GitHub Actions | |
+| 公開（フェーズ2以降） | | GitHub OAuth でのログイン。インフラは、AWS Lambda とスケールゼロの PostgreSQL（Neon または Supabase）が候補 |
+
+## 動かし方
+
+Go と Docker が要る。Go の版は [`backend/go.mod`](backend/go.mod) にある。
+
+```sh
+# PostgreSQL を立てる（開発用の seidoku と、テスト用の seidoku_test ができる）
+docker compose up -d --wait
+
+cd backend
+
+# マイグレーションを当てる
+go tool goose -dir migrations postgres "postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" up
+
+# テスト
+go test ./...
+
+# サーバーを起動する
+DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
+
+# 別の端末で確かめる。ok と返る
+curl http://localhost:8080/healthz
+```
+
+マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) にある。
+
+## リポジトリの構成
+
+```
+.
+├── portfolio-plan.md   企画メモ（サービス全体の構想）
+├── docs/
+│   ├── phase1-scope.md フェーズ1で作るもの、作らないもの
+│   ├── data-model.md   フェーズ1のデータモデル
+│   └── adr/            方式や道具を決めた記録
+├── experiments/
+│   └── question-trial/ 実際の資料7本で問いの生成を試した記録
+├── backend/            API サーバー（Go）
+└── compose.yaml        ローカルで動かす PostgreSQL
+```
+
+フロントエンド（`frontend/`、Next.js）は、画面を作るときに足す。
+
+## これから
+
+| フェーズ | 終わったときの状態 | |
+|---|---|---|
+| 0. 設計 | コンセプト、データモデル、最初に作る範囲が文書になっている | 済み |
+| 1. 検証用プロトタイプ | URL を登録すると問いが作られ、読みながら埋めて、翌日以降に出題される流れがローカルで動き、自分で使い始めている | **実装中** |
+| 2. MVP | 認証とデプロイを入れて公開の URL で使えるようにし、記事の収集、深さの判定、通知を足す | |
+| 3. 公開 | 利用規約などを整え、他の人が使える状態で公開する | |
+
+フェーズ1が一通り動いたら2週間使い、[決めておいた目安](docs/phase1-scope.md)（復習をした日数、繰り越した復習の数など）と比べて、機能を足すか先に直すかを決める。
