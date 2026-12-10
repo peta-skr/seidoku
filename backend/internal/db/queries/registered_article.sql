@@ -12,3 +12,15 @@ INNER JOIN
 WHERE
     au.url = @url
 ;
+
+-- name: GetArticleByFinalURL :one
+SELECT
+      id
+    , title
+    , questions_generated_at
+    , questions_failure_reason
+FROM
+    articles
+WHERE
+    final_url = @final_url
+;

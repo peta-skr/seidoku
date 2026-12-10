@@ -1,0 +1,72 @@
+package article
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/db"
+	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
+)
+
+// Service は、記事についての一連の処理をまとめる。
+// 起動してから変わらないもの（DB の接続と取得の設定）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
+type Service struct {
+	pool    *pgxpool.Pool
+	fetcher *Fetcher
+}
+
+// NewService は、pool と fetcher を使う Service を返す。
+func NewService(pool *pgxpool.Pool, fetcher *Fetcher) *Service {
+	return &Service{
+		pool:    pool,
+		fetcher: fetcher,
+	}
+}
+
+// RegisterByURL は、rawURL の記事を登録して返す。もう登録してある記事なら、取得や登録をせずにその記事を返す。
+// 流れは docs/data-model.md の「記事を指す URL」に書いてある。
+//
+// 返すエラーは、呼ぶ側が次のように見分けられる。
+//   - rawURL を整えられない：errors.Is(err, urlnorm.ErrInvalidURL)
+//   - 取得に失敗した：errors.As で *FetchError を取り出す
+//   - ctx がキャンセルされた：errors.Is(err, context.Canceled)
+func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, error) {
+	// 入力の URL を整える
+	inputURL, err := urlnorm.Normalize(rawURL)
+	if err != nil {
+		return Article{}, err
+	}
+
+	// もう登録してある URL なら、取得せずにその記事を返す
+	registered, err := db.New(s.pool).GetRegisteredArticle(ctx, inputURL)
+	if err == nil {
+		return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+	}
+	// 見つからない（pgx.ErrNoRows）ときだけ先へ進む。ほかのエラーは DB の失敗なので返す
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Article{}, err
+	}
+
+	// 取得には、整える前の URL を使う。利用者が実際に開けた URL のため
+	fetched, err := s.fetcher.Fetch(ctx, rawURL)
+	if err != nil {
+		return Article{}, err
+	}
+
+	// 取得したときの URL を整える。整えられないときは、エラーにせず、整える前の値のまま登録する
+	finalURL, err := urlnorm.Normalize(fetched.FinalURL)
+	if err != nil {
+		finalURL = fetched.FinalURL
+	}
+
+	// 記事と入力 URL を、なければ入れる。final_url で前からある記事に当たったときや、
+	// 取得している間に同じ URL が登録されたときは、register が前からある記事を返す
+	return register(ctx, s.pool, registerParam{
+		URL:      inputURL,
+		FinalURL: finalURL,
+		Title:    fetched.Title,
+		Content:  fetched.Content,
+	})
+}

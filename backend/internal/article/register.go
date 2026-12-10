@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 )
@@ -18,14 +19,22 @@ type Article struct {
 	QuestionsFailureReason string
 }
 
-type RegisterParam struct {
+type registerParam struct {
 	URL      string
 	FinalURL string
 	Title    string
 	Content  string
 }
 
-func Register(ctx context.Context, pool *pgxpool.Pool, param RegisterParam) (Article, error) {
+// register は、記事と、入力 URL から記事への対応を、なければ入れる。返すのは、入力 URL が指す記事。
+//
+//   - 記事も入力 URL もまだないとき：両方を入れて、その記事を返す
+//   - 記事（final_url）がもうあるとき：記事は入れず、入力 URL だけをその記事に足して、その記事を返す
+//   - 入力 URL がもうあるとき：何も入れず、入力 URL が前から指している記事を返す
+//
+// 同じ URL がほぼ同時に2回登録されても、あとの呼び出しはエラーにならず、先に入った記事を返す。
+// URL と FinalURL は、整えたあとの値を渡す。
+func register(ctx context.Context, pool *pgxpool.Pool, param registerParam) (Article, error) {
 
 	// contentのハッシュ値を作成
 	hash := sha256.Sum256([]byte(param.Content))
@@ -36,30 +45,47 @@ func Register(ctx context.Context, pool *pgxpool.Pool, param RegisterParam) (Art
 	if err != nil {
 		return Article{}, err
 	}
+	// コミットしないで return すると、ここで取り消される。コミットのあとに呼ばれたときは何もしない
 	defer tx.Rollback(ctx)
 
 	q := db.New(pool).WithTx(tx)
 
-	// 登録処理
+	// 記事を入れる。final_url が同じ記事がもうあれば、何も入らない
 	insertArticleParams := db.InsertArticleParams{
 		FinalUrl:    param.FinalURL,
 		Title:       param.Title,
 		Content:     param.Content,
 		ContentHash: contentHash,
 	}
-	result, err := q.InsertArticle(ctx, insertArticleParams)
+	err = q.InsertArticle(ctx, insertArticleParams)
 	if err != nil {
 		return Article{}, err
 	}
 
+	// 今入れた記事でも、前からあった記事でも、final_url で引ける
+	found, err := q.GetArticleByFinalURL(ctx, param.FinalURL)
+	if err != nil {
+		return Article{}, err
+	}
+
+	// 入力 URL を入れる。もうあれば、何も入らない
 	insertArticleURLParams := db.InsertArticleURLParams{
 		Url:       param.URL,
-		ArticleID: result.ID,
+		ArticleID: found.ID,
 	}
-
-	err = q.InsertArticleURL(ctx, insertArticleURLParams)
+	inserted, err := q.InsertArticleURL(ctx, insertArticleURLParams)
 	if err != nil {
 		return Article{}, err
+	}
+
+	if inserted == 0 {
+		// 入力 URL はもう登録してある。前から指している記事を返す。
+		// コミットしないので、上で記事を入れていても取り消される（どの URL からも指されない記事を残さない）
+		registered, err := q.GetRegisteredArticle(ctx, param.URL)
+		if err != nil {
+			return Article{}, err
+		}
+		return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
 	}
 
 	// コミット処理
@@ -68,19 +94,23 @@ func Register(ctx context.Context, pool *pgxpool.Pool, param RegisterParam) (Art
 		return Article{}, err
 	}
 
+	return newArticle(found.ID, found.Title, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
+}
+
+// newArticle は、DB から引いた記事の列を Article に詰め直す。
+// sqlc はクエリごとに別の Row 型を作るので、型ではなく列の値を受け取る。
+func newArticle(id pgtype.UUID, title string, questionsGeneratedAt pgtype.Timestamptz, questionsFailureReason pgtype.Text) Article {
+	// NULL（まだ問いを作っていない）は nil にする
 	var generatedAt *time.Time
-
-	if result.QuestionsGeneratedAt.Valid {
-		generatedAt = &result.QuestionsGeneratedAt.Time
+	if questionsGeneratedAt.Valid {
+		generatedAt = &questionsGeneratedAt.Time
 	}
 
-	article := Article{
-		ID:                     result.ID.String(),
-		Title:                  result.Title,
-		QuestionsGeneratedAt:   generatedAt,
-		QuestionsFailureReason: result.QuestionsFailureReason.String,
+	return Article{
+		ID:                   id.String(),
+		Title:                title,
+		QuestionsGeneratedAt: generatedAt,
+		// NULL（失敗していない）は Valid が false で、String は空文字になっている
+		QuestionsFailureReason: questionsFailureReason.String,
 	}
-
-	return article, nil
-
 }

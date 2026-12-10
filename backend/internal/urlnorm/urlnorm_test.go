@@ -3,6 +3,7 @@
 package urlnorm_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
@@ -130,6 +131,7 @@ func TestNormalize(t *testing.T) {
 }
 
 // エラーにする URL。期待する結果がないので、表を分けている。
+// どのエラーも ErrInvalidURL を包んでいて、呼ぶ側が errors.Is で見分けられることも確かめる。
 func TestNormalizeError(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -143,13 +145,17 @@ func TestNormalizeError(t *testing.T) {
 		{name: "ホストもパスもない", input: "https://"},
 		{name: "クエリに壊れたエスケープがある", input: "https://example.com/a?a=%zz"},
 		{name: "クエリに;がある", input: "https://example.com/a?a=1;b=2"},
+		{name: "パスに壊れたエスケープがある", input: "https://example.com/%zz"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := urlnorm.Normalize(tt.input)
 			if err == nil {
-				t.Errorf("Normalize(%q) = %q, want error", tt.input, got)
+				t.Fatalf("Normalize(%q) = %q, want error", tt.input, got)
+			}
+			if !errors.Is(err, urlnorm.ErrInvalidURL) {
+				t.Errorf("Normalize(%q) error = %v, want errors.Is(err, urlnorm.ErrInvalidURL)", tt.input, err)
 			}
 		})
 	}

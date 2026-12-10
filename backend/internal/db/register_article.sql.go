@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const insertArticle = `-- name: InsertArticle :one
+const insertArticle = `-- name: InsertArticle :exec
 INSERT INTO articles(
       final_url
     , title
@@ -22,7 +22,7 @@ INSERT INTO articles(
     , $2
     , $3
     , $4
-) RETURNING id, title, questions_generated_at, questions_failure_reason
+) ON CONFLICT (final_url) DO NOTHING
 `
 
 type InsertArticleParams struct {
@@ -32,38 +32,26 @@ type InsertArticleParams struct {
 	ContentHash string
 }
 
-type InsertArticleRow struct {
-	ID                     pgtype.UUID
-	Title                  string
-	QuestionsGeneratedAt   pgtype.Timestamptz
-	QuestionsFailureReason pgtype.Text
-}
-
-func (q *Queries) InsertArticle(ctx context.Context, arg InsertArticleParams) (InsertArticleRow, error) {
-	row := q.db.QueryRow(ctx, insertArticle,
+// final_url が同じ記事がもうあれば、何も入れない。エラーにもならない。
+// 入った行でも前からあった行でも同じ形で取れるよう、RETURNING は使わず、呼ぶ側が GetArticleByFinalURL で引く。
+func (q *Queries) InsertArticle(ctx context.Context, arg InsertArticleParams) error {
+	_, err := q.db.Exec(ctx, insertArticle,
 		arg.FinalUrl,
 		arg.Title,
 		arg.Content,
 		arg.ContentHash,
 	)
-	var i InsertArticleRow
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.QuestionsGeneratedAt,
-		&i.QuestionsFailureReason,
-	)
-	return i, err
+	return err
 }
 
-const insertArticleURL = `-- name: InsertArticleURL :exec
+const insertArticleURL = `-- name: InsertArticleURL :execrows
 INSERT INTO article_urls(
       url
     , article_id
 ) VALUES (
       $1
     , $2
-)
+) ON CONFLICT (url) DO NOTHING
 `
 
 type InsertArticleURLParams struct {
@@ -71,7 +59,11 @@ type InsertArticleURLParams struct {
 	ArticleID pgtype.UUID
 }
 
-func (q *Queries) InsertArticleURL(ctx context.Context, arg InsertArticleURLParams) error {
-	_, err := q.db.Exec(ctx, insertArticleURL, arg.Url, arg.ArticleID)
-	return err
+// url がもうあれば、何も入れない。入った行の数（1 か 0）を返す。
+func (q *Queries) InsertArticleURL(ctx context.Context, arg InsertArticleURLParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertArticleURL, arg.Url, arg.ArticleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

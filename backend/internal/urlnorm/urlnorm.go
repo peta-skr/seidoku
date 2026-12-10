@@ -29,30 +29,34 @@ var trackingParams = []string{
 	"_gl",     // Google アナリティクス
 }
 
+// ErrInvalidURL は、整えられない URL を渡されたときに Normalize が返すエラー。
+// Normalize が返すエラーはどれもこれを包んでいるので、呼ぶ側は errors.Is(err, ErrInvalidURL) で見分けられる。
+var ErrInvalidURL = errors.New("urlnorm: 整えられない URL")
+
 // Normalize は、rawURL を docs/data-model.md の「URL の整え方」に沿って整えた文字列を返す。
-// 整えられない URL（空、http と https 以外のスキーム、ホストがない、クエリを読めない）はエラーを返す。
+// 整えられない URL（空、http と https 以外のスキーム、ホストがない、クエリを読めない）は、ErrInvalidURL を包んだエラーを返す。
 func Normalize(rawURL string) (string, error) {
 	// url.Parse は空の文字列をエラーにしないので、先に弾く
 	if rawURL == "" {
-		return "", errors.New("urlnorm: URL が空")
+		return "", fmt.Errorf("%w: URL が空", ErrInvalidURL)
 	}
 
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return "", fmt.Errorf("urlnorm: URL を読めない: %w", err)
+		return "", fmt.Errorf("%w: URL を読めない: %w", ErrInvalidURL, err)
 	}
 
 	// スキーム：Parse が小文字にして返すので、比べるだけでよい。
 	// スキームのない "example.com/a" は Scheme が空になり、ここで弾かれる
 	if u.Scheme != "https" && u.Scheme != "http" {
-		return "", fmt.Errorf("urlnorm: スキームが http でも https でもない: %q", rawURL)
+		return "", fmt.Errorf("%w: スキームが http でも https でもない: %q", ErrInvalidURL, rawURL)
 	}
 	u.Scheme = "https"
 
 	// ホスト：Parse は小文字にしないので自分でする。
 	// u.Host はポートを含む（"example.com:443"）。Hostname() はポートを除いた部分
 	if u.Hostname() == "" {
-		return "", fmt.Errorf("urlnorm: ホストがない: %q", rawURL)
+		return "", fmt.Errorf("%w: ホストがない: %q", ErrInvalidURL, rawURL)
 	}
 	host := strings.ToLower(u.Host)
 	host = strings.TrimSuffix(host, ":443")
@@ -63,7 +67,7 @@ func Normalize(rawURL string) (string, error) {
 	// クエリ：ParseQuery は壊れたエスケープ（%zz）や ; を含むクエリをエラーにする
 	query, err := url.ParseQuery(u.RawQuery)
 	if err != nil {
-		return "", fmt.Errorf("urlnorm: クエリを読めない: %w", err)
+		return "", fmt.Errorf("%w: クエリを読めない: %w", ErrInvalidURL, err)
 	}
 	for name := range query {
 		if strings.HasPrefix(name, "utm_") || slices.Contains(trackingParams, name) {
