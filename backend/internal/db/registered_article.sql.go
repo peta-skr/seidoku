@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getArticleByFinalURL = `-- name: GetArticleByFinalURL :one
+SELECT
+      id
+    , title
+    , questions_generated_at
+    , questions_failure_reason
+FROM
+    articles
+WHERE
+    final_url = $1
+`
+
+type GetArticleByFinalURLRow struct {
+	ID                     pgtype.UUID
+	Title                  string
+	QuestionsGeneratedAt   pgtype.Timestamptz
+	QuestionsFailureReason pgtype.Text
+}
+
+func (q *Queries) GetArticleByFinalURL(ctx context.Context, finalUrl string) (GetArticleByFinalURLRow, error) {
+	row := q.db.QueryRow(ctx, getArticleByFinalURL, finalUrl)
+	var i GetArticleByFinalURLRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.QuestionsGeneratedAt,
+		&i.QuestionsFailureReason,
+	)
+	return i, err
+}
+
 const getRegisteredArticle = `-- name: GetRegisteredArticle :one
 SELECT
       a.id

@@ -1,31 +1,30 @@
-package article_test
+package article
 
 import (
 	"context"
-	"errors"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 	"github.com/peta-skr/seidoku/backend/internal/testdb"
 )
 
-//   1. 成功したとき
+//   1. 新しい記事のとき
 //      - 返ってきた Article の Title が渡した値で、QuestionsGeneratedAt が nil、QuestionsFailureReason が空文字
 //      - articles に行があり、content_hash が content の SHA-256 の16進数と一致する
 //      - article_urls に入力 URL の行があり、article_id が返ってきた ID と同じ
-//   2. 2本目が失敗したとき
-//      - 同じ入力 URL で、FinalURL だけ変えて2回呼ぶ。2回目はエラーが返り、2回目の FinalURL の行が articles に残っていない
-//   3. 1本目が失敗したとき
-//      - 同じ FinalURL で2回呼ぶと、2回目はエラーが返る
+//   2. 入力 URL が登録済みのとき
+//      - 同じ入力 URL で、FinalURL だけ変えて2回呼ぶ。2回目は成功し、1回目の記事が返る
+//      - 2回目の FinalURL の行が articles に残っていない
+//   3. final_url が登録済みのとき
+//      - 同じ FinalURL で、入力 URL だけ変えて2回呼ぶ。2回目は成功し、1回目の記事が返る
+//      - article_urls に2回目の入力 URL の行が足され、article_id が1回目の記事の ID と同じ
 
 // 記事 A と B は成功するデータ。URL は urlnorm で整えたあとの形にしてある。
 //
 // A は入力 URL と final_url をわざと変えてある。同じ値だと、実装が2つを
 // 取り違えていてもテストが通ってしまうため。
-var articleA = article.RegisterParam{
+var articleA = registerParam{
 	URL:      "https://example.com/go-context",
 	FinalURL: "https://example.com/articles/go-context",
 	Title:    "Go の context を理解する",
@@ -33,7 +32,7 @@ var articleA = article.RegisterParam{
 }
 
 // B は転送がなかった記事。入力 URL と final_url が同じ。
-var articleB = article.RegisterParam{
+var articleB = registerParam{
 	URL:      "https://example.com/articles/short-note",
 	FinalURL: "https://example.com/articles/short-note",
 	Title:    "短いメモ",
@@ -46,16 +45,16 @@ const (
 	hashB = "282804a85de1c2eb98c0a8883107c1b2da096b4cda745c3eb28f4cdc5ac1b8c6"
 )
 
-// 2本目（article_urls）が失敗するデータ。入力 URL だけ A と同じ。
-var sameURLAsA = article.RegisterParam{
+// 入力 URL だけ A と同じデータ。入力 URL はもう A を指しているので、register は A の記事を返す。
+var sameURLAsA = registerParam{
 	URL:      "https://example.com/go-context",
 	FinalURL: "https://example.com/articles/another",
 	Title:    "別の記事",
 	Content:  "別の本文です。",
 }
 
-// 1本目（articles）が失敗するデータ。final_url だけ A と同じ。
-var sameFinalURLAsA = article.RegisterParam{
+// final_url だけ A と同じデータ。記事はもうあるので、register は入力 URL を A の記事に足して、A の記事を返す。
+var sameFinalURLAsA = registerParam{
 	URL:      "https://example.com/another-entrance",
 	FinalURL: "https://example.com/articles/go-context",
 	Title:    "別のタイトル",
@@ -70,14 +69,14 @@ func TestRegister(t *testing.T) {
 		q := db.New(pool)
 
 		// 登録
-		gotA, err := article.Register(ctx, pool, articleA)
+		gotA, err := register(ctx, pool, articleA)
 		if err != nil {
-			t.Fatalf("Register(A): %v", err)
+			t.Fatalf("register(A): %v", err)
 		}
 
-		gotB, err := article.Register(ctx, pool, articleB)
+		gotB, err := register(ctx, pool, articleB)
 		if err != nil {
-			t.Fatalf("Register(B): %v", err)
+			t.Fatalf("register(B): %v", err)
 		}
 
 		// ID確認
@@ -131,22 +130,27 @@ func TestRegister(t *testing.T) {
 
 	})
 
-	t.Run("2本目が失敗", func(t *testing.T) {
+	t.Run("入力 URL が登録済みなら、その記事を返す", func(t *testing.T) {
 		ctx := context.Background()
 		pool := testdb.New(t)
 
 		// 登録
-		_, err := article.Register(ctx, pool, articleA)
+		gotA, err := register(ctx, pool, articleA)
 		if err != nil {
-			t.Fatalf("Register(A): %v", err)
+			t.Fatalf("register(A): %v", err)
 		}
 
-		_, err = article.Register(ctx, pool, sameURLAsA)
-		if err == nil {
-			t.Fatalf("Register(sameURLAsA) error = nil, want error")
+		gotA2, err := register(ctx, pool, sameURLAsA)
+		if err != nil {
+			t.Fatalf("register(sameURLAsA): %v", err)
 		}
 
-		// 1本目で入った articles の行が、ロールバックで消えているか
+		if gotA.ID != gotA2.ID {
+			t.Errorf("register(sameURLAsA): ID = %q, want %q (A の ID)", gotA2.ID, gotA.ID)
+		}
+
+		// 2回目の final_url の記事が、取り消されて articles に残っていないか。
+		// 残ると、どの URL からも指されない記事になる
 		count := countArticlesByFinalURL(t, ctx, pool, sameURLAsA.FinalURL)
 		if count != 0 {
 			t.Errorf("articles with final_url %q = %d rows, want 0", sameURLAsA.FinalURL, count)
@@ -154,27 +158,33 @@ func TestRegister(t *testing.T) {
 
 	})
 
-	t.Run("1本目が失敗", func(t *testing.T) {
+	t.Run("final_url が登録済みなら、その記事に入力 URL を足す", func(t *testing.T) {
 		ctx := context.Background()
 		pool := testdb.New(t)
 
 		q := db.New(pool)
 
 		// 登録
-		_, err := article.Register(ctx, pool, articleA)
+		gotA, err := register(ctx, pool, articleA)
 		if err != nil {
-			t.Fatalf("Register(A): %v", err)
+			t.Fatalf("register(A): %v", err)
 		}
 
-		_, err = article.Register(ctx, pool, sameFinalURLAsA)
-		if err == nil {
-			t.Fatalf("Register(sameFinalURLAsA) error = nil, want error")
+		gotA2, err := register(ctx, pool, sameFinalURLAsA)
+		if err != nil {
+			t.Fatalf("register(sameFinalURLAsA): %v", err)
+		}
+		if gotA.ID != gotA2.ID {
+			t.Errorf("register(sameFinalURLAsA): ID = %q, want %q (A の ID)", gotA2.ID, gotA.ID)
 		}
 
-		// 入力 URL の行が article_urls に入っていないか
-		_, err = q.GetRegisteredArticle(ctx, sameFinalURLAsA.URL)
-		if !errors.Is(err, pgx.ErrNoRows) {
-			t.Errorf("GetRegisteredArticle(%q) error = %v, want pgx.ErrNoRows", sameFinalURLAsA.URL, err)
+		// 2回目の入力 URL が article_urls に足されて、A の記事を指しているか
+		a, err := q.GetRegisteredArticle(ctx, sameFinalURLAsA.URL)
+		if err != nil {
+			t.Fatalf("GetRegisteredArticle(%q): %v", sameFinalURLAsA.URL, err)
+		}
+		if gotA.ID != a.ID.String() {
+			t.Errorf("GetRegisteredArticle(%q): ID = %q, want %q (A の ID)", sameFinalURLAsA.URL, a.ID.String(), gotA.ID)
 		}
 
 	})
