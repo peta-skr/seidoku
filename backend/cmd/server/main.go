@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/article"
+	"github.com/peta-skr/seidoku/backend/internal/httpapi"
 )
 
 func main() {
@@ -21,7 +23,10 @@ func main() {
 	}
 }
 
+// run は、サーバーを起動して、止まるまで待つ。
+// main と分けているのは、os.Exit が defer を実行しないため。run が return すれば、pool.Close などの defer が必ず走る。
 func run() error {
+	// Ctrl+C（SIGINT）か SIGTERM を受けると、ctx がキャンセルされる。下の select がそれを待つ
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -39,11 +44,14 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+	// New が成功しても、DB に届くとは限らない。起動の時点で確かめて、届かなければ起動を失敗にする
 	if err := pool.Ping(ctx); err != nil {
 		return err
 	}
 
 	mux := http.NewServeMux()
+
+	// サーバーが動いているかを外から確かめる入り口。DB に届くことまで見る
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
@@ -52,24 +60,36 @@ func run() error {
 		w.Write([]byte("ok\n"))
 	})
 
+	// 記事の入り口。部品を内側から順に作り、外側の部品に渡す。
+	// どれも起動時に1回だけ作り、リクエストのたびに同じものを使い回す
+	fetcher := article.NewFetcher()
+	service := article.NewService(pool, fetcher)
+	h := httpapi.NewArticleHandler(service)
+	mux.HandleFunc("POST /articles", h.Register)
+
+	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
+	// ListenAndServe はサーバーが止まるまで戻らないので、別の goroutine で動かす。止まった理由は errCh に届く
 	errCh := make(chan error, 1)
 	go func() {
 		slog.Info("listening", "addr", addr)
 		errCh <- srv.ListenAndServe()
 	}()
 
+	// サーバーがエラーで止まるか、止める合図が来るまで、ここで待つ
 	select {
 	case err := <-errCh:
 		return err
 	case <-ctx.Done():
 	}
 
+	// 新しい接続を受けるのをやめ、処理の途中のリクエストが終わるのを最大10秒待つ。
+	// ctx はもうキャンセルされているので、待つ時間を決める context は新しく作る
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)

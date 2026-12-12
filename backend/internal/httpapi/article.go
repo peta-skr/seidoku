@@ -1,0 +1,211 @@
+// Package httpapi は、HTTP の入り口（ハンドラ）を置く。
+// リクエストを読み、internal/article などの処理を呼び、結果やエラーを JSON の応答に直す。
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/peta-skr/seidoku/backend/internal/article"
+	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
+)
+
+// ArticleService は、ArticleHandler が使う記事の処理。本物は *article.Service。
+// interface で受け取るのは、テストで決まった記事やエラーを返す偽物に差し替えるため。
+type ArticleService interface {
+	RegisterByURL(ctx context.Context, rawURL string) (article.Article, error)
+}
+
+// ArticleHandler は、記事についての入り口をまとめる。入り口ごとにメソッドを1つ持つ。
+type ArticleHandler struct {
+	service ArticleService
+}
+
+// NewArticleHandler は、s を使う ArticleHandler を返す。
+func NewArticleHandler(s ArticleService) *ArticleHandler {
+	return &ArticleHandler{
+		service: s,
+	}
+}
+
+// registerRequest は、POST /articles で受け取る JSON。
+type registerRequest struct {
+	URL string `json:"url"`
+}
+
+// registerResponse は、POST /articles が成功したときに返す JSON。
+// article.Article をそのまま返さず、返す項目をここで選ぶ（Article に項目が増えても、応答に勝手に出ないようにする）。
+// 問いをまだ作っていなければ questions_generated_at が、問いの生成に失敗していなければ questions_failure_reason が null になる。
+type registerResponse struct {
+	ID                     string     `json:"id"`
+	Title                  string     `json:"title"`
+	QuestionsGeneratedAt   *time.Time `json:"questions_generated_at"`
+	QuestionsFailureReason *string    `json:"questions_failure_reason"`
+}
+
+// errResponseInfo は、エラーの応答の中身。code は画面側が見分けに使う値、message は利用者にそのまま見せる文。
+type errResponseInfo struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// errResponse は、失敗したときに返す JSON。{"error": {"code": ..., "message": ...}} の形になる。
+type errResponse struct {
+	Error errResponseInfo `json:"error"`
+}
+
+// apiError は、失敗の種類1つぶんの応答。ステータス・code・文を1つの値にまとめて、組み合わせを取り違えないようにする。
+type apiError struct {
+	status  int
+	code    string
+	message string
+}
+
+// エラーのときに返す応答。ステータス・code・文の組み合わせはここだけで決める。
+// code は画面側が見分けに使う値なので、変えるときは画面側も直す。
+var (
+	// リクエストの形が悪い（400）。JSON として読めない、本文が大きすぎるなど。利用者の入力ではなく、画面側の間違い
+	apiErrInvalidRequest = apiError{http.StatusBadRequest, "invalid_request", "リクエストを読み取れませんでした。ページを読み込み直して、もう一度試してください。"}
+
+	// 利用者の入力が悪い（400）
+	apiErrInvalidURL = apiError{http.StatusBadRequest, "invalid_url", "この URL は登録できません。URL を確かめてください。"}
+
+	// 相手に届かなかった（502）。やり直せば通る可能性がある
+	apiErrConnectFailed = apiError{http.StatusBadGateway, "fetch_connect_failed", "ページにつながりませんでした。URL を確かめるか、時間をおいてもう一度試してください。"}
+	apiErrSiteError     = apiError{http.StatusBadGateway, "site_error", "ページのあるサイトで問題が起きています。時間をおいて、もう一度試してください。"}
+
+	// 時間切れ（504）
+	apiErrTimeout = apiError{http.StatusGatewayTimeout, "fetch_timeout", "ページの応答に時間がかかりすぎました。時間をおいて、もう一度試してください。"}
+
+	// 記事として取れなかった（422）。やり直しても通らない
+	apiErrPageNotFound    = apiError{http.StatusUnprocessableEntity, "page_not_found", "ページが見つかりませんでした。URL を確かめてください。"}
+	apiErrPageForbidden   = apiError{http.StatusUnprocessableEntity, "page_forbidden", "このページは取得を断られました。ログインが必要なページなどは登録できません。"}
+	apiErrBadStatus       = apiError{http.StatusUnprocessableEntity, "fetch_bad_status", "ページを取得できませんでした。URL を確かめてください。"}
+	apiErrNotHTML         = apiError{http.StatusUnprocessableEntity, "not_html", "この URL は Web ページではありません。記事のページの URL を入力してください。"}
+	apiErrTooLarge        = apiError{http.StatusUnprocessableEntity, "too_large", "ページが大きすぎるため、登録できません。"}
+	apiErrContentNotFound = apiError{http.StatusUnprocessableEntity, "content_not_found", "ページから記事の本文を見つけられませんでした。"}
+
+	// こちらの失敗（500）
+	apiErrInternal = apiError{http.StatusInternalServerError, "internal_error", "サーバーで問題が起きました。時間をおいて、もう一度試してください。"}
+)
+
+// requestBodyLimitByte は、リクエストの本文の上限（1MB）。URL が1つ入るだけなので、これで足りる。
+const requestBodyLimitByte = 1 << 20
+
+// Register は POST /articles の入り口。{"url": ...} を受け取り、その URL の記事を登録して返す。
+// もう登録してある記事でも、新しく登録した記事でも、同じ 200 と記事を返す。
+// 失敗したときは、種類に合うステータスと errResponse を返す。
+func (h *ArticleHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var req registerRequest
+
+	// 本文の大きさに上限をかける。超えた本文は、下の Decode がエラーを返す
+	r.Body = http.MaxBytesReader(w, r.Body, requestBodyLimitByte)
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+
+		slog.InfoContext(r.Context(), "リクエストを読めなかった", "error", err)
+		writeError(w, apiErrInvalidRequest)
+		return
+	}
+
+	registered, err := h.service.RegisterByURL(r.Context(), req.URL)
+	if err != nil {
+
+		apiErr := newRegisterError(err)
+
+		// こちらの失敗（500）は ERROR、それ以外は INFO で残す。
+		// 応答では見分けられない失敗（内側の宛先を断ったなど）も、ここに出る err の文で見分けられる
+		if apiErr.status == http.StatusInternalServerError {
+			slog.ErrorContext(r.Context(), "記事の登録に失敗した", "error", err)
+		} else {
+			slog.InfoContext(r.Context(), "記事の登録に失敗した", "error", err)
+		}
+
+		writeError(w, apiErr)
+
+		return
+	}
+
+	res := newRegisterResponse(registered)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
+
+// newRegisterResponse は、a を応答の形に詰め直す。
+// Article は「失敗していない」を空文字で表すので、ここで null（nil）に直す。
+func newRegisterResponse(a article.Article) registerResponse {
+
+	var failureReason *string
+	if a.QuestionsFailureReason != "" {
+		failureReason = &a.QuestionsFailureReason
+	}
+
+	res := registerResponse{
+		ID:                     a.ID,
+		Title:                  a.Title,
+		QuestionsGeneratedAt:   a.QuestionsGeneratedAt,
+		QuestionsFailureReason: failureReason,
+	}
+
+	return res
+}
+
+// newRegisterError は、RegisterByURL が返したエラーを、利用者に返す応答に直す。
+// どのエラーをどの応答にするかは、ここだけで決める。見分けられないエラーは、こちらの失敗（500）にする。
+func newRegisterError(err error) apiError {
+
+	var fe *article.FetchError
+
+	if errors.Is(err, urlnorm.ErrInvalidURL) {
+		return apiErrInvalidURL
+	}
+
+	if errors.As(err, &fe) {
+		switch fe.Kind {
+		case article.FetchTimeout:
+			return apiErrTimeout
+		case article.FetchBadStatus403:
+			return apiErrPageForbidden
+		case article.FetchBadStatus404:
+			return apiErrPageNotFound
+		case article.FetchBadStatus5xx:
+			return apiErrSiteError
+		// 内側の宛先を断ったことは利用者に教えない。つながらないときと同じ応答にする
+		case article.FetchConnectFailed, article.FetchBlockedAddress:
+			return apiErrConnectFailed
+		case article.FetchBadStatusOther:
+			return apiErrBadStatus
+		case article.FetchNotHTML:
+			return apiErrNotHTML
+		case article.FetchTooLarge:
+			return apiErrTooLarge
+		case article.FetchContentNotFound:
+			return apiErrContentNotFound
+		}
+	}
+
+	// TODO: 利用者が途中で接続を切ったとき（errors.Is(err, context.Canceled)）も、今はここに来て 500 になる。
+	// こちらの失敗ではないので、500 と分ける（例：499 を返す枝を、この関数の最初に足す）。
+	return apiErrInternal
+}
+
+// writeError は、e を errResponse の形の JSON にして w に書く。
+func writeError(w http.ResponseWriter, e apiError) {
+
+	res := errResponse{
+		Error: errResponseInfo{
+			Code:    e.code,
+			Message: e.message,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(e.status)
+	json.NewEncoder(w).Encode(res)
+}
