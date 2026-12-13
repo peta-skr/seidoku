@@ -25,3 +25,30 @@ type ArticleUrl struct {
 	ArticleID pgtype.UUID
 	CreatedAt pgtype.Timestamptz
 }
+
+type EvidenceKeyPoint struct {
+	QuestionID      pgtype.UUID
+	EvidenceQuoteID pgtype.UUID
+	KeyPointID      pgtype.UUID
+}
+
+type EvidenceQuote struct {
+	ID         pgtype.UUID
+	QuestionID pgtype.UUID
+	Quote      string
+	Heading    string
+}
+
+type KeyPoint struct {
+	ID         pgtype.UUID
+	QuestionID pgtype.UUID
+	Position   int32
+	Body       string
+}
+
+type Question struct {
+	ID        pgtype.UUID
+	ArticleID pgtype.UUID
+	Position  int32
+	Body      string
+}
