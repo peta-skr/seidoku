@@ -7,8 +7,13 @@ import (
 	"fmt"
 	"net/http"
 
+	_ "embed"
+
 	"github.com/anthropics/anthropic-sdk-go/v2"
 )
+
+//go:embed prompt.md
+var prompt string
 
 // ClaudeGenerator は Claude の API を呼んで問いを作る。Generator の実装。
 // モデルや出力の上限のように、呼ぶたびに変わらない設定を持つ。NewClaudeGenerator で作る。
@@ -39,14 +44,22 @@ func NewClaudeGenerator(client anthropic.Client) *ClaudeGenerator {
 // API を1回呼び、返事のテキスト（構造化出力の JSON）を LLMResult に読む。
 // 失敗は、やり直せば通るかどうかを呼ぶ側が決められるように、種類を付けた *GenerateError で返す。
 func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (LLMResult, error) {
-	// TODO: 要求の組み立ては仮。プロンプト、本文をタグで区切る渡し方、JSON Schema はまだ入れていない
+	userMessage := generateUserMessage(title, content)
 
 	// API呼び出し
 	res, err := g.client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:     g.model,
 		MaxTokens: g.outputLimit,
+		System: []anthropic.TextBlockParam{
+			{Text: prompt},
+		},
 		Messages: []anthropic.MessageParam{
-			anthropic.NewUserMessage(anthropic.NewTextBlock(title + content)),
+			anthropic.NewUserMessage(anthropic.NewTextBlock(userMessage)),
+		},
+		OutputConfig: anthropic.OutputConfigParam{
+			Format: anthropic.JSONOutputFormatParam{
+				Schema: outputSchema(),
+			},
 		},
 	})
 	if err != nil {
@@ -109,6 +122,43 @@ func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (
 	}
 
 	return llm, nil
+}
+
+func generateUserMessage(title, content string) string {
+	return fmt.Sprintf("<article>\n<title>%s</title>\n<content>\n%s\n</content>\n</article>", title, content)
+}
+
+// schemaJSON は、構造化出力に渡す JSON Schema。LLMResult の形と合わせてある。
+//
+//go:embed schema.json
+var schemaJSON []byte
+
+// schemaParts は、schemaJSON をいちばん外側のキー（type、properties など）で分けたもの。
+// プログラムの開始時に1回だけ作る。
+var schemaParts = mustSplitSchema(schemaJSON)
+
+// mustSplitSchema は data のいちばん外側だけを読み、キーごとの中身を JSON の文字のまま返す。
+// 読めないときは panic する。schema.json はビルドのときに取り込むので、読めないのはコードの誤りで、
+// 要求を送るときではなく開始時に気づけるようにする（regexp.MustCompile と同じ考え方）。
+func mustSplitSchema(data []byte) map[string]json.RawMessage {
+	var parts map[string]json.RawMessage
+	if err := json.Unmarshal(data, &parts); err != nil {
+		panic(fmt.Sprintf("question: schema.json を読めない: %v", err))
+	}
+	return parts
+}
+
+// outputSchema は、要求の output_config.format に渡す JSON Schema を返す。呼ぶたびに新しいマップを作る。
+//
+// 中身を map[string]any に読み直さず、json.RawMessage（JSON の文字のまま）で持つのは、項目の順を保つため。
+// 構造化出力は、スキーマの properties に書いた順で項目を出力する。Go の map は JSON にするとキーが名前順に並ぶので、
+// map に読み直すと、要点の番号を指す evidence が、key_points より先に出力されてしまう。
+func outputSchema() map[string]any {
+	schema := make(map[string]any, len(schemaParts))
+	for key, part := range schemaParts {
+		schema[key] = part
+	}
+	return schema
 }
 
 // *ClaudeGenerator が Generator を満たすことを、ビルドのときに確かめる。
