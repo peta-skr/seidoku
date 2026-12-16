@@ -1,0 +1,3 @@
+# 実行ファイルに埋め込むので、どの環境で取り出しても同じ中身になるよう、改行コードを LF にそろえる
+backend/internal/question/prompt.md text eol=lf
+backend/internal/question/schema.json text eol=lf

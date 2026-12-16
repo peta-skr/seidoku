@@ -1,12 +1,16 @@
 package question
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -338,6 +342,176 @@ func TestGenerateNoResponse(t *testing.T) {
 			t.Errorf("err = %v, *GenerateError に包まれている", err)
 		}
 	})
+}
+
+func TestGenerateRequest(t *testing.T) {
+	t.Run("user メッセージに、題と本文がタグに入って渡る", func(t *testing.T) {
+		body := sentRequest(t)
+
+		// 届いた要求のうち、user メッセージまでの道（messages[0].content[0].text）だけを読む。
+		// 構造体にない項目（model、system など）は、json.Unmarshal が捨てる。
+		// 送られる JSON では、< が Unicode のエスケープ（u003c）に置き換わっている。
+		// 文字列のまま比べると合わないので、JSON として読んで、元の文字に戻す
+		var req struct {
+			Messages []struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"messages"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatalf("要求を JSON として読めない: %v\n%s", err, body)
+		}
+		if len(req.Messages) != 1 || len(req.Messages[0].Content) != 1 {
+			t.Fatalf("メッセージとその中身は、1つずつのはず\n%s", body)
+		}
+
+		// 期待値は、generateUserMessage を使わずに、タグを手で書く。同じ関数で作ると、形を変えても落ちない。
+		// 文字列全体を比べるので、タグの名前、順、改行のどれが変わっても落ちる。
+		// generateTestContent は改行で終わるので、</content> の前に空行が1つ入る
+		want := "<article>\n" +
+			"<title>" + generateTestTitle + "</title>\n" +
+			"<content>\n" +
+			generateTestContent + "\n" +
+			"</content>\n" +
+			"</article>"
+
+		if got := req.Messages[0].Content[0].Text; got != want {
+			t.Errorf("user メッセージが違う\n got: %q\nwant: %q", got, want)
+		}
+	})
+
+	t.Run("system に、プロンプトのファイルの中身が渡る", func(t *testing.T) {
+		body := sentRequest(t)
+
+		// system は、テキストのブロックの配列で送られる（system[0].text）
+		var req struct {
+			System []struct {
+				Text string `json:"text"`
+			} `json:"system"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatalf("要求を JSON として読めない: %v\n%s", err, body)
+		}
+
+		// 埋め込んだ変数（prompt）とではなく、ファイルを読んで比べる。
+		// go:embed の行を書きまちがえると、prompt が空のままビルドが通る。変数と比べると、空どうしで合ってしまう
+		want, err := os.ReadFile("prompt.md")
+		if err != nil {
+			t.Fatalf("prompt.md を読めない: %v", err)
+		}
+		if len(want) == 0 {
+			t.Fatal("prompt.md が空")
+		}
+
+		if len(req.System) != 1 {
+			t.Fatalf("system のブロックの数 = %d, want 1\n%s", len(req.System), body)
+		}
+		if got := req.System[0].Text; got != string(want) {
+			t.Errorf("system が prompt.md の中身と違う（got %d バイト、want %d バイト）\n got: %q", len(got), len(want), got)
+		}
+	})
+
+	t.Run("スキーマで、key_points が evidence より先に渡る", func(t *testing.T) {
+		body := sentRequest(t)
+
+		// 問い1つ分の項目（output_config.format.schema.properties.questions.items.properties）までたどる。
+		// 最後を json.RawMessage（JSON の文字のまま）で受けるのは、項目の順を見るため。map に読むと順が失われる
+		var req struct {
+			OutputConfig struct {
+				Format struct {
+					Schema struct {
+						Properties struct {
+							Questions struct {
+								Items struct {
+									Properties json.RawMessage `json:"properties"`
+								} `json:"items"`
+							} `json:"questions"`
+						} `json:"properties"`
+					} `json:"schema"`
+				} `json:"format"`
+			} `json:"output_config"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatalf("要求を JSON として読めない: %v\n%s", err, body)
+		}
+
+		// 構造化出力は、スキーマに書いた順で項目を出力する。
+		// 根拠（evidence）は要点の番号を指すので、要点（key_points）を先に書かせたい
+		keys := objectKeys(t, req.OutputConfig.Format.Schema.Properties.Questions.Items.Properties)
+		keyPoints := slices.Index(keys, "key_points")
+		evidence := slices.Index(keys, "evidence")
+		if keyPoints == -1 || evidence == -1 || keyPoints > evidence {
+			t.Errorf("問いの項目の順 = %v, key_points が evidence より先にあるはず", keys)
+		}
+	})
+}
+
+// sentRequest は、Generate を1回呼び、偽の API サーバーに届いた要求の本文（JSON）を返す。
+// サーバーは成功の応答を返す。Generate が失敗したときと、要求が届かなかったときは、テストを止める。
+func sentRequest(t *testing.T) []byte {
+	t.Helper()
+
+	// ハンドラは別の goroutine で動くので、本文はチャネルで受け取る
+	bodies := make(chan []byte, 1)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 返事を書き始めると要求の本文を読めなくなることがあるので、先に読む
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("要求の本文を読めない: %v", err)
+		}
+		bodies <- body
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(messageResponse(t, llmOutputJSON, "end_turn")))
+	}))
+	t.Cleanup(srv.Close)
+
+	g := newTestGeneratorFor(srv.URL)
+	if _, err := g.Generate(t.Context(), generateTestTitle, generateTestContent); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+
+	select {
+	case body := <-bodies:
+		return body
+	default:
+		t.Fatal("要求がサーバーに届いていない")
+		return nil
+	}
+}
+
+// objectKeys は、JSON のオブジェクト raw のキーを、書かれている順に返す。
+// map に読むと順が失われるので、json.Decoder で先頭から1つずつ読む。
+func objectKeys(t *testing.T, raw json.RawMessage) []string {
+	t.Helper()
+
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		t.Fatalf("JSON のオブジェクトではない（err = %v）: %s", err, raw)
+	}
+
+	var keys []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			t.Fatalf("キーを読めない: %v", err)
+		}
+		key, ok := tok.(string)
+		if !ok {
+			t.Fatalf("キーが文字列ではない: %v", tok)
+		}
+		keys = append(keys, key)
+
+		// キーの値は使わないので、読み飛ばす
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			t.Fatalf("%s の値を読めない: %v", key, err)
+		}
+	}
+	return keys
 }
 
 // indentJSON は、テストが落ちたときに見比べやすいよう、v を字下げした JSON の文字列にする。
