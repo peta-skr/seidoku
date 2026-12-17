@@ -173,7 +173,7 @@ func newTestGenerator(t *testing.T, status int, body string) *ClaudeGenerator {
 }
 
 // newTestGeneratorFor は、url に向けた ClaudeGenerator を作る。
-// SDK の自動のやり直しは止める。opts には、テストごとに足したい設定（時間切れの長さなど）を渡す。
+// SDK の自動のやり直しは止める。opts には、テストごとに足したい SDK の設定を渡す。
 // 決まった応答を返すサーバーでよいテストは、newTestGenerator を使う。
 func newTestGeneratorFor(url string, opts ...option.RequestOption) *ClaudeGenerator {
 	base := []option.RequestOption{
@@ -309,8 +309,10 @@ func TestGenerateNoResponse(t *testing.T) {
 	t.Run("時間切れ", func(t *testing.T) {
 		url, _ := newHangingServer(t)
 
-		// 返事が来ないので、SDK が 50 ミリ秒で待つのをやめる
-		g := newTestGeneratorFor(url, option.WithRequestTimeout(50*time.Millisecond))
+		// 返事が来ないので、Generate が自分の期限（timeLimit）で待つのをやめる。
+		// 既定の120秒を待たずに済むよう、期限を 50 ミリ秒に書き換える
+		g := newTestGeneratorFor(url)
+		g.timeLimit = 50 * time.Millisecond
 
 		_, err := g.Generate(t.Context(), generateTestTitle, generateTestContent)
 
@@ -443,6 +445,27 @@ func TestGenerateRequest(t *testing.T) {
 		evidence := slices.Index(keys, "evidence")
 		if keyPoints == -1 || evidence == -1 || keyPoints > evidence {
 			t.Errorf("問いの項目の順 = %v, key_points が evidence より先にあるはず", keys)
+		}
+	})
+
+	t.Run("考える深さ（effort）が、medium で渡る", func(t *testing.T) {
+		body := sentRequest(t)
+
+		// effort は、スキーマと同じ output_config の中に入る（output_config.effort）
+		var req struct {
+			OutputConfig struct {
+				Effort string `json:"effort"`
+			} `json:"output_config"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatalf("要求を JSON として読めない: %v\n%s", err, body)
+		}
+
+		// 期待値は、定数（defaultEffort）を使わずに、文字で書く。
+		// effort を送らないと、モデルの既定の深さで動く。既定はモデルごとに違うので、送り忘れに気づけるようにする。
+		// 出力の上限と時間切れは、medium で測った数字が根拠。深さを変えたときも、ここで落ちて気づける
+		if got, want := req.OutputConfig.Effort, "medium"; got != want {
+			t.Errorf("output_config.effort = %q, want %q", got, want)
 		}
 	})
 }
