@@ -7,6 +7,7 @@ seidoku の API サーバー（Go）。構成と道具を選んだ理由は [ADR
 | 場所 | 中身 |
 |---|---|
 | `cmd/server/` | API サーバーの入り口 |
+| `cmd/measure/` | 本物の API で問いを生成して、引用が本文と合う割合と時間を測るコマンド |
 | `migrations/` | goose のマイグレーション（SQL）。sqlc もここをスキーマとして読む |
 | `internal/db/queries/` | sqlc に渡すクエリ（SQL） |
 | `internal/db/` | sqlc が生成する Go のコード。手で直さない |
@@ -37,3 +38,23 @@ DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable
 ```
 
 接続先は `.env.example` にある。テストは `TEST_DATABASE_URL` があればそこに、なければ compose のテスト用 DB につなぐ。
+
+## 問いの生成を測る
+
+`cmd/measure` は、本番と同じ道（記事の取得と、問いの生成）を通して、本物の API で測る。DB は使わない。
+
+```sh
+# 記事を取得して、API を何回呼ぶかを出すだけ。API は呼ばない
+go run ./cmd/measure
+
+# 本物の API を呼ぶ。クレジットを使う
+go run ./cmd/measure -call-api
+
+# 記事と回数を絞る
+go run ./cmd/measure -ids 03 -runs 1 -call-api
+```
+
+- 測る記事は `experiments/question-trial/materials.json` から選ぶ。既定は技術記事の5本を2回ずつ
+- 結果は `experiments/question-measure/results/<日時>/` に、生成1回につき1つの JSON と、全体の表（`summary.md`）で書き出す
+- 取得した本文は `experiments/question-measure/.cache/` に置く。git には入れない
+- API の認証は SDK に任せる。環境変数 `ANTHROPIC_API_KEY` があればそれを、なければ Anthropic の CLI のサインイン（`ant auth login`）を使う。キーをファイルには書かない

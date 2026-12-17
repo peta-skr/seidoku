@@ -1,0 +1,270 @@
+{
+  "id": "03",
+  "slug": "classmethod-go-runtime-goroutine",
+  "run": 1,
+  "url": "https://dev.classmethod.jp/articles/go-runtime-goroutine/",
+  "final_url": "https://dev.classmethod.jp/articles/go-runtime-goroutine/",
+  "title": "Go runtime の goroutine の動きを覗いてみた",
+  "content_chars": 7132,
+  "content_sha256": "5584eb6a9102e226d9b9abb495ed941abb9b60d05b687a77933a0e761b67784e",
+  "started_at": "2026-12-16T21:18:28.4032969+09:00",
+  "elapsed_sec": 15.8541752,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": ""
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011Ci5PftvKpbXGbvhU7KdTJ",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 7475,
+    "output_tokens": 1892,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 7475,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1892,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "Go の goroutine スケジューリング（G・M・P モデル）で、実行中の goroutine がブロックされたとき、P はどう振る舞い、それによって何が可能になるか。",
+        "key_points": [
+          "P はブロックで待機状態になった OS スレッド（M）を切り離し、空いている別の M を取り付ける。",
+          "これにより、ブロック中でも P のキューに並んでいる次の goroutine を実行し続けられる。"
+        ],
+        "evidence": [
+          {
+            "quote": "GがブロックされるとPは現在のMをデタッチし、空いているMを新たにアタッチします。これによりブロック中でも、キューに溜まっている次のGの実行を継続できます。",
+            "heading": "goroutineにおける 3つの概念 GMP",
+            "supports": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Go で2つの goroutine を動かすとき、GOMAXPROCS を1から2に増やすと、time.Sleep のような待つだけの処理と、ループ加算のような CPU を使い続ける処理とで実行時間の変わり方がどう異なり、それはなぜか。",
+        "key_points": [
+          "待つだけの処理では、待機中に P が別の M で次の goroutine を進めるため、GOMAXPROCS を増やしても実行時間はほぼ変わらない。",
+          "CPU を使い続ける処理では待機が起きないため、P が1つだと2つの goroutine を交互に実行して1タスク分の約2倍の時間がかかる。",
+          "P が2つになると各 P が別々の goroutine を同時に実行するので、CPU 処理の時間は約半分になる。"
+        ],
+        "evidence": [
+          {
+            "quote": "これは、GMPが正しく機能している証拠と言えます。PはMが待機中になった時、空いているMで次のタスクを実行します。そのため、GOMAXPROCSの数は関係なく並行して処理を進めることができ、実行時間には差が生まれないという結果になりました。",
+            "heading": "I/O処理の場合",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "CPU処理は、I/O処理とは違い待機状態が発生しないため、GOMAXPROCS が1の場合は 2つのタスクを交互に実行します。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "GOMAXPROCS が2の場合はPが2つ存在し、それぞれがGを実行するため、実行時間は半分になったということです。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Go で P が1つしかなく、CPU を使い続ける goroutine が2つキューにあるとき、先頭の goroutine が終わるまで次が待たされるのではなく交互に実行されるのはなぜか。",
+        "key_points": [
+          "Go スケジューラは、長く動き続けている goroutine を強制的に切り替える（プリエンプション）。",
+          "そのため1つの P 上でも2つの goroutine が交互に進み、並行実行になる。"
+        ],
+        "evidence": [
+          {
+            "quote": "これは プリエンプション という仕組みがあるためです。プリエンプション とは Goスケジューラーが「このGは長く動きすぎ」と判断して、強制的にGを切り替える仕組みです。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ここが非常に面白いポイントで、Pは確かに一つですが、二つのタスクが交互に走っています。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Go で GOMAXPROCS=2 にして CPU を使い続ける goroutine を2つ動かすと、同じ P が同じ goroutine を担当し続ける場合と、P の間で goroutine が入れ替わる場合とが生じる。このばらつきはどのような仕組みで起きるか。",
+        "key_points": [
+          "プリエンプションされた goroutine は P のローカルキューではなくグローバルキューに入る。",
+          "キューが空になった P がグローバルキューから goroutine を取りに行き、どの P がどれを取るかはタイミング次第になる。",
+          "片方だけが切り替わればその P が同じ goroutine を取り直し、両方がほぼ同時に切り替わると互いの goroutine を取り合って入れ替わることがある。"
+        ],
+        "evidence": [
+          {
+            "quote": "プリエンプションが発生すると、GはPのローカルキューではなくグローバルキューに入ります。空になったPはグローバルキューからGを探しにいきますが、どのPが先に取得するかはタイミング次第です。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "次に、P1 がグローバルキューを確認し、再度 G1 を取得して自分のキューに入れます。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "ここからが異なる部分で、G1 と G2 にほぼ同時にプリエンプションが発生します。G1・G2 の両方がグローバルキューに入り、両方のキューが空になります。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "goroutine の GMP モデルと検証に話題がまとまっており、問いを作る範囲として適切だった。",
+      "difficulties": "I/O と CPU の比較は GOMAXPROCS の数値結果と結びついており、設定値を問わずに仕組みを問う書き方に迷った。図の中身が抜けているため、トレース画面の読み取りに関する部分は問いにしなかった。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2025,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 4590,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 6576,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10203,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 9,
+    "quotes_exact": 9,
+    "quotes_loose": 9,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

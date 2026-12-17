@@ -1,0 +1,255 @@
+{
+  "id": "02",
+  "slug": "qiita-go-channel-runtime",
+  "run": 1,
+  "url": "https://qiita.com/zreactor/items/1cef0c7ba31aac5402bb",
+  "final_url": "https://qiita.com/zreactor/items/1cef0c7ba31aac5402bb",
+  "title": "Go runtimeの内部実装を覗きながら、チャンネルのことを知る",
+  "content_chars": 13170,
+  "content_sha256": "6fa03bf8776c33ee7e2dd93f9049bc060b582ca6ae1da480c44ae1aa187d390f",
+  "started_at": "2026-12-16T21:17:25.6353879+09:00",
+  "elapsed_sec": 33.5887211,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": ""
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011Ci5PbGYhEEUFhYmT9oBWJ",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 10182,
+    "output_tokens": 4088,
+    "thinking_tokens": 2110,
+    "usage": {
+      "input_tokens": 10182,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 4088,
+      "output_tokens_details": {
+        "thinking_tokens": 2110
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "Goのチャンネルを介して2つのgoroutineが値をやり取りするとき、goroutine同士のメモリー安全性はどのような仕組みで保たれているのか。",
+        "key_points": [
+          "チャンネルの実体であるhchanはmutexを持ち、送受信の際はこのロックを取ってからバッファを操作する。",
+          "値は送信時にバッファへ、受信時に受け取り先へとコピーされるため、goroutine間で共有されるのはロックで守られたバッファだけになる。"
+        ],
+        "evidence": [
+          {
+            "quote": "hchanは環状queuebuf、 バッファ内の書き込み位置のindexsendxと読み込み位置のindexrecvx、ロックを取得するためのmutexlock、チャンネルにread/write待ちのgoroutine情報のリストrecvqと sendq、チャンネルがclosedかどうかのフラグなどのフィールドを持っています。",
+            "heading": "チャンネルの中身",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "＊チャンネルから読み込み、チャンネルへの書き込み時ともにメモリーのコピー（上記の2.)が行われるので、hchanのmutexによって保護されているバッファ以外、二つのgoroutineが共有するメモリーがない。これはgoroutine同士のメモリー安全性を担保できる一つのメカニズムます。",
+            "heading": "Case 1) synchronousで1対1の読み込み・書き込みの時の処理",
+            "supports": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "バッファが満杯のGoチャンネルに送信しようとしたgoroutineは、どのように待機し、どのように再開されるのか。また、その待機中にgoroutineを実行していたOSスレッドはどうなるのか。",
+        "key_points": [
+          "送信側は自分と送りたい値をsudogに記録してチャンネルの送信待ちキューに入れ、スケジューラーにブロックを伝える。",
+          "受信側が現れると待っていた値をバッファへ移し、goreadyでそのgoroutineを実行可能にしてスケジューラーのrunqueueに戻す。",
+          "goroutineはOSスレッド上に多重化されたユーザー空間のスレッドなので、ブロック時にOSスレッドは解放されて他のgoroutineを実行でき、高コストなOSスレッド自体は止まらない。"
+        ],
+        "evidence": [
+          {
+            "quote": "sudog型のstructをallocateする→goroutineの待ち状況・再開条件をsudog型を使ってチャンネルの中に書き込み→実行をブロックする旨をスケジューラーくんに伝えます。",
+            "heading": "Case 2) bufferの容量がいっぱいになった時の処理",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "sudogを作成しチャンネルのsendq(送り待ちのqueue)のリストに追加することで、チャンネルに対してrecvを行うGoRoutineが現れた時に、gの処理を再開できます。",
+            "heading": "Case 2) bufferの容量がいっぱいになった時の処理",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "その後、待っていたgoroutineが実行可能になったことをgoreadyコールでスケジューラーに知らせます:",
+            "heading": "Case 2) bufferの容量がいっぱいになった時の処理",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "そのため、上記のgoready, goparkコールで、スケジューラーにスケジューリングコンテキストのrunqueueにそれぞれのgoroutineを追加することができます。goparkシグナルでgoroutineが実行されていたOSのスレッドも解放され、スケジューラーのrunqueueから他のgoroutineを実行できます。",
+            "heading": "＊Goのスレッドについて",
+            "supports": [
+              2,
+              3
+            ]
+          },
+          {
+            "quote": "＊これによってgoroutinesはblockされることがありながらも、作成も実行ものリソースがかかるOSのスレッドは中断されずにすむ",
+            "heading": "＊Goのスレッドについて",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Goのチャンネルで、すでに受信待ちでブロックしているgoroutineがいるときに値が送信されると、値はどこに渡され、それによって何が得られるのか。",
+        "key_points": [
+          "送信側は値をバッファに入れずに、受信待ちgoroutineのスタック上にある受け取り変数へ直接コピーする。",
+          "バッファを経由しないことで、メモリーコピーとロック処理をそれぞれ1回分省ける。"
+        ],
+        "evidence": [
+          {
+            "quote": "4. mainが値をバッファー内に書き込む→スケジューラーがprocessNumberをresume可能と判断するか、受け取り変数のメモリー位置に直接値を書き込む（mainがprocessNumberのスタックに直接書き込む）",
+            "heading": "Case 3) bufferの中に値がないのに受け取りを待っている関数がある",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "（↑受け取り待ちの変数がある時に、ロックを取得する必要なく、受け取り関数のメモリーに直接コピーをすることが可能なので、メモリーコピーとロック処理を一個減らすためのものだそうです。賢い。）",
+            "heading": "チャンネルのgoroutine・メモリー安全性をなぜ担保できているか、実装から見える",
+            "supports": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "チャンネルの内部構造と送受信・ブロックの流れという一つの中心にまとまっており、問いを作る範囲として適切だった。",
+      "difficulties": "記事内にsynchronous/asynchronousの説明の揺れや誤字があり、根拠の文をそのまま引くと要点との対応がやや曖昧になる箇所があった。箇条書き行の引用で先頭の「- 」を含めるか迷い、本文の部分文字列として除いた。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 7190,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10331,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 15642,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 3,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 9,
+    "quotes_exact": 9,
+    "quotes_loose": 9,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}
