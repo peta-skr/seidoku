@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	_ "embed"
 
@@ -21,13 +22,22 @@ type ClaudeGenerator struct {
 	client      anthropic.Client
 	model       string
 	outputLimit int64
+	effort      anthropic.OutputConfigEffort
+	timeLimit   time.Duration
 }
 
 const (
 	defaultModel = "claude-opus-5-5"
 	// defaultOutputLimit は出力の上限（トークン数）。モデルが考える分（thinking）もこの中に入る。
-	// 仮の値で、動かして測ってから決める
+	// 本物の API で測って決めた。測った中でいちばん多かった回（6312 トークン）の、約2.5倍にあたる。
+	// くわしい理由は docs/adr/0003-question-generation-llm.md にある
 	defaultOutputLimit = 16000
+	// defaultEffort は考える深さ。指定しないとモデルの既定で動くが、既定はモデルごとに違う。
+	// 出力の上限は、この深さで測った数字が根拠。モデルを変えたときに深さだけが勝手に変わらないよう、明示で書く
+	defaultEffort = anthropic.OutputConfigEffortMedium
+	// defaultTimeLimit は、Generate の1回を待つ長さ。SDK の自動のやり直しも、この中に入る。
+	// 本物の API で測って決めた。測った中でいちばん遅かった回（53秒）の、約2倍にあたる
+	defaultTimeLimit = 120 * time.Second
 )
 
 // NewClaudeGenerator は既定の設定（モデルは defaultModel）の ClaudeGenerator を作る。
@@ -37,6 +47,8 @@ func NewClaudeGenerator(client anthropic.Client) *ClaudeGenerator {
 		client:      client,
 		model:       defaultModel,
 		outputLimit: defaultOutputLimit,
+		effort:      defaultEffort,
+		timeLimit:   defaultTimeLimit,
 	}
 }
 
@@ -44,6 +56,11 @@ func NewClaudeGenerator(client anthropic.Client) *ClaudeGenerator {
 // API を1回呼び、返事のテキスト（構造化出力の JSON）を LLMResult に読む。
 // 失敗は、やり直せば通るかどうかを呼ぶ側が決められるように、種類を付けた *GenerateError で返す。
 func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (LLMResult, error) {
+	// 期限は、1回の試行ではなく、やり直しを含めた全体にかける。
+	// 時間切れになるのは、API の側の障害か、記事が大きすぎるときで、すぐにやり直しても通らないため
+	ctx, cancel := context.WithTimeout(ctx, g.timeLimit)
+	defer cancel()
+
 	userMessage := generateUserMessage(title, content)
 
 	// API呼び出し
@@ -60,6 +77,7 @@ func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (
 			Format: anthropic.JSONOutputFormatParam{
 				Schema: outputSchema(),
 			},
+			Effort: g.effort,
 		},
 	})
 	if err != nil {

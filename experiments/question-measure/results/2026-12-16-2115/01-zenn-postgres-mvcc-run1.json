@@ -1,0 +1,451 @@
+{
+  "id": "01",
+  "slug": "zenn-postgres-mvcc",
+  "run": 1,
+  "url": "https://zenn.dev/calloc134/articles/postgres-internal-mvcc-index",
+  "final_url": "https://zenn.dev/calloc134/articles/postgres-internal-mvcc-index",
+  "title": "横断的に理解する PostgreSQL の 内部データ構造: MVCC・トランザクション分離・インデックス",
+  "content_chars": 20320,
+  "content_sha256": "58e0d9e079c9b5474be9ba7e944e081a2b9eaadfaa777d85430ce875320a6e71",
+  "started_at": "2026-12-16T21:15:41.5329772+09:00",
+  "elapsed_sec": 51.0529556,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": ""
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011Ci5PTcP55HLeJJ1TXcJ2u",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 15361,
+    "output_tokens": 5862,
+    "thinking_tokens": 2759,
+    "usage": {
+      "input_tokens": 15361,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 5862,
+      "output_tokens_details": {
+        "thinking_tokens": 2759
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "PostgreSQL が行を更新するとき、既存データを上書きせずに新しい物理タプルを追記する方式をとっている。この方式によって並行性の面で何が得られ、代わりにどのような負担が生じるか。",
+        "key_points": [
+          "更新しても古いタプルは消されずに残るため、同じ論理行について複数のバージョンが同時に存在する。",
+          "読み手は自分の基準時点に合うバージョンを読めばよいので、ロック待ちをせずに読み取れ、読み取りが書き込みを妨げない。",
+          "不要になった古いバージョンも領域を使い続けるため、VACUUM で後から回収する必要がある。"
+        ],
+        "evidence": [
+          {
+            "quote": "これにより、古いバージョンの物理タプルはそのまま残されます。",
+            "heading": "追記型アーキテクチャとは",
+            "supports": [1]
+          },
+          {
+            "quote": "不要になった時点で VACUUM という仕組みによって削除され、領域が再利用されます。",
+            "heading": "追記型アーキテクチャとは",
+            "supports": [3]
+          },
+          {
+            "quote": "MVCC によって、読み取りが書き込みをブロックしない高い並行性を実現しています。",
+            "heading": "MVCC (Multi-Version Concurrency Control) とは",
+            "supports": [2]
+          },
+          {
+            "quote": "一方で読み取りの待ちが発生し、パフォーマンスが低下する可能性があります。",
+            "heading": "MVCC (Multi-Version Concurrency Control) とは",
+            "supports": [2]
+          }
+        ]
+      },
+      {
+        "body": "PostgreSQL の Read Committed と Repeatable Read では、1つのトランザクション内で同じクエリを2回実行したときに結果が変わりうるかどうかが異なる。内部の仕組みの違いから、その理由を説明せよ。",
+        "key_points": [
+          "Read Committed は文を実行するたびに基準となる状態を取り直すので、途中で他のトランザクションがコミットした変更が次の文から見えるようになる。",
+          "そのため Read Committed では、同じ行の値が変わったり、前回はなかった行が現れたりする。",
+          "Repeatable Read は最初の文の時点で取った状態をトランザクションの終わりまで使い続けるので、その後のコミットは見えず、結果が一定に保たれる。"
+        ],
+        "evidence": [
+          {
+            "quote": "X トランザクションがコミットされた後に取得した 2 回目で、異なる結果が返ってくる可能性があります。",
+            "heading": "「Read Committed」",
+            "supports": [1, 2]
+          },
+          {
+            "quote": "実行する各 SQL 文ごとにスナップショットを取得し、",
+            "heading": "「Read Committed」",
+            "supports": [1]
+          },
+          {
+            "quote": "A トランザクション内で、1 回目のクエリ実行時には存在しなかった行が、2 回目のクエリ実行時には存在するようになる現象",
+            "heading": "「Read Committed」",
+            "supports": [2]
+          },
+          {
+            "quote": "Repeatable Read ではトランザクション開始後に取得したスナップショットが使われ続けるため、",
+            "heading": "2 つの違い",
+            "supports": [3]
+          },
+          {
+            "quote": "Repeatable Read ではトランザクション開始後の最初の文が開始したタイミングでスナップショットを取得します。",
+            "heading": "2 つの違い",
+            "supports": [3]
+          }
+        ]
+      },
+      {
+        "body": "PostgreSQL の MVCC では、1つの論理行に複数の物理タプルがあるとき、どのタプルを読み手に見せるかをどう判定するか。また、自分のトランザクションが書いたまだコミットしていない変更について、他のトランザクションの変更とは別の判定が必要になるのはなぜか。",
+        "key_points": [
+          "そのタプルを作った操作が見えていて、削除・更新した操作が見えていない場合に限って可視と判定され、1つの論理行は0個か1個のタプルに絞られる。",
+          "自分の変更はコミット前でも自分には見せる必要があるため、XID ではなく、コマンド ID とスナップショットが記録している現在のコマンド位置を比べて判定する。",
+          "他のトランザクションの変更は、まだコミットされていないものを見せないよう、スナップショットに基づくトランザクション単位の判定で可否を決める。"
+        ],
+        "evidence": [
+          {
+            "quote": "そのトランザクションがコミットされていない限りは変更が見えないようにする必要があります。",
+            "heading": "コマンド ID とは",
+            "supports": [3]
+          },
+          {
+            "quote": "トランザクションがコミットされていない場合でも、自分のトランザクション内では変更が見えるようにする必要があります。",
+            "heading": "コマンド ID とは",
+            "supports": [2]
+          },
+          {
+            "quote": "挿入(A)が見えて 削除 or 更新(B)が見えなければ、そのタプルは可視である、となります。",
+            "heading": "物理タプルの可視性チェックアルゴリズム",
+            "supports": [1]
+          },
+          {
+            "quote": "最終的に単一論理行に対応するタプルが 0 or 1 個の物理タプルに絞り込まれます。",
+            "heading": "物理タプルの可視性チェックアルゴリズム",
+            "supports": [1]
+          },
+          {
+            "quote": "cmin >= curcid の場合、タプルは不可視 (自分のトランザクション内でも挿入前のため)",
+            "heading": "A. 挿入側のタプル可視性チェック (t_xmin について)",
+            "supports": [2]
+          },
+          {
+            "quote": "トランザクションの可視性チェックアルゴリズムを用いて t_xmin の可視性をチェック",
+            "heading": "A. 挿入側のタプル可視性チェック (t_xmin について)",
+            "supports": [3]
+          }
+        ]
+      },
+      {
+        "body": "PostgreSQL の MVCC スナップショットは、進行中トランザクションの一覧だけでなく、下限と上限の XID も持っている。この2つの境界値は何のためにあり、境界で区切られた各範囲のトランザクションはどのように可視性を判定されるか。",
+        "key_points": [
+          "下限より小さい XID のトランザクションは完了済みとみなし、コミットされていれば可視、アボートされていれば不可視とする。",
+          "上限以上の XID のトランザクションは未完了か未来のものとみなし、無条件に不可視とする。",
+          "2つの境界の間にある XID だけを進行中リストと照合すればよいので、すべてのトランザクションを調べずに済み、判定が速くなる。"
+        ],
+        "evidence": [
+          {
+            "quote": "しかし、この方法だとすべてのトランザクションについて判定を行う必要があり、非効率です。",
+            "heading": "トランザクションの可視性チェックアルゴリズム",
+            "supports": [3]
+          },
+          {
+            "quote": "xmin/xmax とは、わかりきっている範囲をあらかじめ除外するためのパラメータです。",
+            "heading": "トランザクションの可視性チェックアルゴリズム",
+            "supports": [3]
+          },
+          {
+            "quote": "xmin 未満のトランザクションはすべて完了していると考えられる",
+            "heading": "トランザクションの可視性チェックアルゴリズム",
+            "supports": [1]
+          },
+          {
+            "quote": "xmax 以降のトランザクションは、すべて未完了・不可視 (= 実行中 or まだ開始すらしていない) と考えられる",
+            "heading": "トランザクションの可視性チェックアルゴリズム",
+            "supports": [2]
+          }
+        ]
+      },
+      {
+        "body": "PostgreSQL の B-tree インデックスはヒープ上のデータから分離され、物理タプルの位置を指す設計になっている。MVCC によって行に複数のバージョンがあるとき、この設計ではインデックスの中身はどうなるか。",
+        "key_points": [
+          "インデックスのエントリはキーと物理タプルの位置の組を持つだけで、ヒープ側のデータの状態には関与しない。",
+          "そのため、ユニークな1つの論理行でも、複数の物理タプルのエントリがインデックス内に並存することが許される。",
+          "論理行とリーフページの境界は対応しないので、同じ論理行のエントリが別々のリーフページに分かれることもある。"
+        ],
+        "evidence": [
+          {
+            "quote": "インデックスは単にヒープデータに辿り着くための手段です。そのため、b-link tree は、ヒープデータについての関心事を持ちません。",
+            "heading": "インデックス (b-link tree)",
+            "supports": [1]
+          },
+          {
+            "quote": "このとき実質的に、インデックスエントリは (key, ctid) のような形で保存されます。",
+            "heading": "インデックス (b-link tree)",
+            "supports": [1]
+          },
+          {
+            "quote": "つまり、ユニークな同一論理行について、複数物理タプルが b-link tree に存在することは許容されます。",
+            "heading": "インデックス (b-link tree)",
+            "supports": [2]
+          },
+          {
+            "quote": "逆に異なる leaf ページに同じ論理行の (key, ctid) データが存在することもあります。",
+            "heading": "インデックス (b-link tree)",
+            "supports": [3]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "MVCC、分離レベル、可視性判定、インデックスと中心となる話題が複数あり、1記事としてはやや広いものの、問いを作る範囲としては扱えた。",
+      "difficulties": "本文が細かく改行されているため、1行に収まる40字以上の quote を選ぶのが難しく、一部はやや短くなった。インデックスの問いは本文の説明が少なく、要点を3つに分けるのに迷った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2279,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 6750,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 11567,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 19042,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 35693,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 5,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 23,
+    "quotes_exact": 23,
+    "quotes_loose": 23,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}
