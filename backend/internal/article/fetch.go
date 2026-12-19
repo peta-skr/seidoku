@@ -67,6 +67,7 @@ type FetchError struct {
 	StatusCode int   // 応答のステータス。ステータスが理由の失敗のときだけ入る
 }
 
+// Error は、失敗の種類と、あればステータスと、もとになったエラーを1行にして返す。ログに出す文になる。
 func (e *FetchError) Error() string {
 
 	msg := fmt.Sprintf("fetch: %s", e.Kind)
@@ -80,10 +81,12 @@ func (e *FetchError) Error() string {
 	return msg
 }
 
+// Unwrap は、もとになったエラーを返す。errors.Is と errors.As が、これを通して中のエラーまで見る。
 func (e *FetchError) Unwrap() error {
 	return e.Err
 }
 
+// String は、種類の名前を返す。ログで種類を見分けるための文で、利用者には見せない。
 func (k FetchErrorKind) String() string {
 	switch k {
 	case FetchConnectFailed:
