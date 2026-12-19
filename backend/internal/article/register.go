@@ -13,8 +13,10 @@ import (
 )
 
 type Article struct {
-	ID                     string
-	Title                  string
+	ID    string
+	Title string
+	// SourceURL は、元の記事を開くための URL。取得したときの URL を、整える前のまま持つ
+	SourceURL              string
 	QuestionsGeneratedAt   *time.Time
 	QuestionsFailureReason string
 }
@@ -89,7 +91,7 @@ func register(ctx context.Context, pool *pgxpool.Pool, param registerParam) (Art
 		if err != nil {
 			return Article{}, err
 		}
-		return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+		return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
 	}
 
 	// コミット処理
@@ -98,12 +100,12 @@ func register(ctx context.Context, pool *pgxpool.Pool, param registerParam) (Art
 		return Article{}, err
 	}
 
-	return newArticle(found.ID, found.Title, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
+	return newArticle(found.ID, found.Title, found.SourceUrl, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
 }
 
 // newArticle は、DB から引いた記事の列を Article に詰め直す。
 // sqlc はクエリごとに別の Row 型を作るので、型ではなく列の値を受け取る。
-func newArticle(id pgtype.UUID, title string, questionsGeneratedAt pgtype.Timestamptz, questionsFailureReason pgtype.Text) Article {
+func newArticle(id pgtype.UUID, title string, sourceURL string, questionsGeneratedAt pgtype.Timestamptz, questionsFailureReason pgtype.Text) Article {
 	// NULL（まだ問いを作っていない）は nil にする
 	var generatedAt *time.Time
 	if questionsGeneratedAt.Valid {
@@ -113,6 +115,7 @@ func newArticle(id pgtype.UUID, title string, questionsGeneratedAt pgtype.Timest
 	return Article{
 		ID:                   id.String(),
 		Title:                title,
+		SourceURL:            sourceURL,
 		QuestionsGeneratedAt: generatedAt,
 		// NULL（失敗していない）は Valid が false で、String は空文字になっている
 		QuestionsFailureReason: questionsFailureReason.String,

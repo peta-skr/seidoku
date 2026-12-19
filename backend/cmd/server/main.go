@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/httpapi"
+	"github.com/peta-skr/seidoku/backend/internal/question"
 )
 
 func main() {
@@ -64,8 +65,10 @@ func run() error {
 	// どれも起動時に1回だけ作り、リクエストのたびに同じものを使い回す
 	fetcher := article.NewFetcher()
 	service := article.NewService(pool, fetcher)
-	h := httpapi.NewArticleHandler(service)
+	reader := question.NewReader(pool)
+	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)
+	mux.HandleFunc("GET /articles/{id}", h.Get)
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{

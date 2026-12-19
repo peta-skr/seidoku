@@ -17,9 +17,10 @@ import (
 // fakeArticleService は ArticleService の偽物。決めておいた記事とエラーをそのまま返す。
 // 本物の Service とつながることは、このパッケージのテストでは確かめない。
 type fakeArticleService struct {
-	article article.Article // RegisterByURL が返す記事
-	err     error           // RegisterByURL が返すエラー
+	article article.Article // RegisterByURL と Get が返す記事
+	err     error           // RegisterByURL と Get が返すエラー
 	called  bool            // RegisterByURL が呼ばれたか
+	gotID   string          // Get に渡された ID
 }
 
 func (a *fakeArticleService) RegisterByURL(ctx context.Context, rawURL string) (article.Article, error) {
@@ -27,7 +28,13 @@ func (a *fakeArticleService) RegisterByURL(ctx context.Context, rawURL string) (
 	return a.article, a.err
 }
 
+func (a *fakeArticleService) Get(ctx context.Context, id string) (article.Article, error) {
+	a.gotID = id
+	return a.article, a.err
+}
+
 // Register が、RegisterByURL の結果（記事かエラー）を決めた形の応答に直すことを確かめる。
+// Register は問いの処理（QuestionService）を使わないので、このファイルのテストでは nil を渡す。
 func TestRegister(t *testing.T) {
 
 	t.Run("成功", func(t *testing.T) {
@@ -44,7 +51,7 @@ func TestRegister(t *testing.T) {
 			},
 			err: nil,
 		}
-		h := NewArticleHandler(fake)
+		h := NewArticleHandler(fake, nil)
 		rec := httptest.NewRecorder()
 		h.Register(rec, req)
 
@@ -100,7 +107,7 @@ func TestRegister(t *testing.T) {
 			fake := &fakeArticleService{
 				err: tt.err,
 			}
-			h := NewArticleHandler(fake)
+			h := NewArticleHandler(fake, nil)
 			rec := httptest.NewRecorder()
 			h.Register(rec, req)
 
@@ -238,7 +245,7 @@ func TestRegisterInvalidRequest(t *testing.T) {
 					Title: "Go の context を読む",
 				},
 			}
-			h := NewArticleHandler(fake)
+			h := NewArticleHandler(fake, nil)
 			rec := httptest.NewRecorder()
 			h.Register(rec, req)
 

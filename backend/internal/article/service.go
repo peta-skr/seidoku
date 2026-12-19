@@ -3,12 +3,17 @@ package article
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
+
+// ErrNotFound は、渡された ID の記事が DB にないときに、Get が返すエラー。
+var ErrNotFound = errors.New("article: not found")
 
 // Service は、記事についての一連の処理をまとめる。
 // 起動してから変わらないもの（DB の接続と取得の設定）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
@@ -42,7 +47,7 @@ func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, er
 	// もう登録してある URL なら、取得せずにその記事を返す
 	registered, err := db.New(s.pool).GetRegisteredArticle(ctx, inputURL)
 	if err == nil {
-		return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+		return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
 	}
 	// 見つからない（pgx.ErrNoRows）ときだけ先へ進む。ほかのエラーは DB の失敗なので返す
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -72,4 +77,24 @@ func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, er
 		Title:     fetched.Title,
 		Content:   fetched.Content,
 	})
+}
+
+// Get は、id の記事を返す。
+// 記事が DB にないときは、ErrNotFound を返す（errors.Is で見分ける）。
+// id が UUID として読めないときも、そういう記事は DB にないので、ErrNotFound を返す。
+func (s *Service) Get(ctx context.Context, id string) (Article, error) {
+	var articleID pgtype.UUID
+	if err := articleID.Scan(id); err != nil {
+		return Article{}, fmt.Errorf("%w: %q", ErrNotFound, id)
+	}
+
+	found, err := db.New(s.pool).GetArticle(ctx, articleID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Article{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+		return Article{}, err
+	}
+
+	return newArticle(found.ID, found.Title, found.SourceUrl, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
 }
