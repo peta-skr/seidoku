@@ -6,16 +6,16 @@
 
 記事の URL を登録すると、その記事の仕組みや理由を問う「問い」が LLM で作られる。同じ問いを、読む前（問いだけを見る）、読みながら（答えを探して書き込む）、翌日以降（本文を閉じて思い出す）の三段階で使い、翌日以降は間隔反復のアルゴリズム（FSRS）で出題日を決める。
 
-> **状態（2026年12月7日時点）：開発中**
+> **状態（2026年12月19日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。記事の取得と登録の部品がテスト付きで動き、問いの生成、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると記事を登録する API が、テスト付きで動く。問いの生成は、LLM を呼んで問いの候補を受け取るところまでを書き、本物の API で測った。根拠の検証、問いの保存、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
 
 ## 使う流れと、今できているところ
 
 | | 流れ | 状態 |
 |---|---|---|
-| 1 | 記事の URL を入れると、本文とタイトルが保存される | 部品は実装済み（URL を整える、登録済みの記事を探す、ページを取得する、本文を Markdown 風の文字列にする、DB に登録する）。HTTP の API としてつなぐのはこれから |
-| 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | これから。プロンプトと根拠の照合は、[実際の資料7本で試した](experiments/question-trial/README.md) |
+| 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
+| 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 途中。LLM を呼んで、問いの候補を受け取るところまで実装済み。[本物の API で測り](experiments/question-measure/README.md)、根拠の引用130件が、すべて本文と一字一句合った。根拠の検証と保存は、これから |
 | 3 | 読む前に問いだけを見て、読みながら答えを書き込む | これから |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
@@ -68,6 +68,14 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 
 → [ADR 0002：リポジトリの構成とバックエンドの道具](docs/adr/0002-repository-and-backend-tools.md)
 
+### LLM の呼び出しは、測ってから値を決めた
+
+- 返事は、構造化出力（JSON Schema）で受け取る。スキーマで縛れない決まり（要点は2〜3個、など）は、受け取ったあとにアプリで確かめる
+- 本物の API で、技術記事5本を2回ずつ流した。根拠の引用130件はすべて本文と合い、1回に16秒から53秒かかった。この数字から、出力の上限と、時間切れまでの秒数を決めた
+- 失敗は、やり直せば通るかどうかで分ける。API につながらないなどの一時的な失敗では、記事に理由を残さない。たまたま API が落ちていた日に登録した記事が、ずっと使えなくならないようにするため
+
+→ [ADR 0003：問いの生成での LLM の呼び出し方](docs/adr/0003-question-generation-llm.md)、[本物の API で測った記録](experiments/question-measure/README.md)
+
 サービス全体の企画（記事の選別、通知、インフラの費用、著作権への配慮）は [企画メモ](portfolio-plan.md) にある。
 
 <!-- ここに「AI の使い方」の節を書く（あとで自分で書く） -->
@@ -77,20 +85,24 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | 場所 | 中身 |
 |---|---|
 | [`backend/internal/urlnorm`](backend/internal/urlnorm/urlnorm.go) | 同じ記事かを比べるために URL を整える |
-| [`backend/internal/article/fetch.go`](backend/internal/article/fetch.go) | ページを取得して、記事の題と本文を取り出す。時間（10秒）とサイズ（5MB）に上限を置き、失敗は理由の種類（404、時間切れ、HTML でない、など）で返す |
+| [`backend/internal/article/fetch.go`](backend/internal/article/fetch.go) | ページを取得して、記事の題と本文を取り出す。時間（10秒）とサイズ（5MB）に上限を置き、失敗は理由の種類（404、時間切れ、HTML でない、など）で返す。サーバーの内側の宛先（ループバックやプライベートアドレス）には、つながない |
 | [`backend/internal/article/markdown.go`](backend/internal/article/markdown.go) | 本文の HTML を、問いの生成に渡す Markdown 風の文字列にする。根拠の引用を本文と照合するので、本文にない文字（エスケープの `\` など）を足さない |
 | [`backend/internal/article/register.go`](backend/internal/article/register.go) | 記事と入力された URL の2行を、1つのトランザクションで登録する |
+| [`backend/internal/article/service.go`](backend/internal/article/service.go) | URL から記事を登録する流れ。登録済みかを探し、なければ取得して登録する。同じ URL がほぼ同時に来ても、記事は1つになる |
+| [`backend/internal/httpapi`](backend/internal/httpapi/article.go) | HTTP の入り口。失敗は、種類ごとに決めたステータス、`code`、利用者に見せる文で返す |
+| [`backend/internal/question`](backend/internal/question/claude.go) | Claude の API を呼んで、問いの候補を受け取る。[プロンプト](backend/internal/question/prompt.md)と[スキーマ](backend/internal/question/schema.json)はファイルに置き、ビルドのときに取り込む。失敗は、記事に理由を残すかどうかを決められるように、種類で返す |
+| [`backend/cmd/measure`](backend/cmd/measure/main.go) | 本番と同じコードで、本物の API を呼んで、引用が本文と合う割合と時間を測るコマンド |
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
-| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `/healthz` だけ |
+| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `/healthz` と `POST /articles` |
 
-入り口の `cmd/server` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。
+`cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。
 
 ## 技術スタック
 
 | | 今使っているもの | これから足すもの |
 |---|---|---|
-| バックエンド | Go、標準の `net/http` | go-fsrs（FSRS-6）、LLM の API |
+| バックエンド | Go、標準の `net/http`、Claude の API（anthropic-sdk-go） | go-fsrs（FSRS-6） |
 | データベース | PostgreSQL 16、pgx、sqlc、goose | |
 | 本文の抽出 | go-readability、html-to-markdown | |
 | フロントエンド | | Next.js |
@@ -118,6 +130,9 @@ DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable
 
 # 別の端末で確かめる。ok と返る
 curl http://localhost:8080/healthz
+
+# 記事を登録する。記事の ID と題が返る
+curl -X POST http://localhost:8080/articles -H "Content-Type: application/json" -d '{"url": "https://go.dev/blog/context"}'
 ```
 
 マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) にある。
@@ -127,12 +142,14 @@ curl http://localhost:8080/healthz
 ```
 .
 ├── portfolio-plan.md   企画メモ（サービス全体の構想）
+├── roadmap.md          作業の流れと、どこまで済んだか
 ├── docs/
 │   ├── phase1-scope.md フェーズ1で作るもの、作らないもの
 │   ├── data-model.md   フェーズ1のデータモデル
 │   └── adr/            方式や道具を決めた記録
 ├── experiments/
-│   └── question-trial/ 実際の資料7本で問いの生成を試した記録
+│   ├── question-trial/ 実際の資料7本で問いの生成を試した記録
+│   └── question-measure/ 本物の API で問いの生成を測った記録
 ├── backend/            API サーバー（Go）
 └── compose.yaml        ローカルで動かす PostgreSQL
 ```
