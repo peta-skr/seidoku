@@ -72,6 +72,7 @@ type GenerateError struct {
 	Err  error // もとになったエラー。なければ nil
 }
 
+// Error は、失敗の種類と、あればもとになったエラーを1行にして返す。ログに出す文になる。
 func (e *GenerateError) Error() string {
 	msg := fmt.Sprintf("generate: %s", e.Kind)
 
@@ -81,10 +82,12 @@ func (e *GenerateError) Error() string {
 	return msg
 }
 
+// Unwrap は、もとになったエラーを返す。errors.Is と errors.As が、これを通して中のエラーまで見る。
 func (e *GenerateError) Unwrap() error {
 	return e.Err
 }
 
+// String は、種類の名前を返す。ログで種類を見分けるための文で、利用者には見せない。
 func (k GenerateErrorKind) String() string {
 	switch k {
 	case GenerateUnavailable:

@@ -12,16 +12,22 @@ import (
 	"github.com/peta-skr/seidoku/backend/internal/db"
 )
 
+// Article は、登録してある記事。DB の型（pgtype）を外に出さないように、Go のふつうの型に詰め直してある。
+// 本文は持たない。記事の本文は、画面に出さないため。
 type Article struct {
-	ID                     string
-	Title                  string
-	QuestionsGeneratedAt   *time.Time
+	ID    string
+	Title string
+	// QuestionsGeneratedAt は、問いを作った日時。まだ作っていなければ nil
+	QuestionsGeneratedAt *time.Time
+	// QuestionsFailureReason は、問いを作れなかった理由。作れなかった記事でなければ空文字
 	QuestionsFailureReason string
 }
 
+// registerParam は、register に渡す記事。URL と FinalURL は、整えたあとの値を入れる。
+// 本文のハッシュは持たない。register が Content から作るので、本文と食い違わない。
 type registerParam struct {
-	URL      string
-	FinalURL string
+	URL      string // 入力された URL
+	FinalURL string // 取得したときの URL（転送されたときは、転送先）
 	Title    string
 	Content  string
 }
