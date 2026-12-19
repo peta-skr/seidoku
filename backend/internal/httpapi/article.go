@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/peta-skr/seidoku/backend/internal/article"
+	"github.com/peta-skr/seidoku/backend/internal/question"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
 
@@ -18,17 +19,26 @@ import (
 // interface で受け取るのは、テストで決まった記事やエラーを返す偽物に差し替えるため。
 type ArticleService interface {
 	RegisterByURL(ctx context.Context, rawURL string) (article.Article, error)
+	Get(ctx context.Context, id string) (article.Article, error)
+}
+
+// QuestionService は、ArticleHandler が使う問いの処理。本物は *question.Reader。
+// interface で受け取る理由は、ArticleService と同じ。
+type QuestionService interface {
+	ListByArticle(ctx context.Context, articleID string) ([]question.ArticleQuestion, error)
 }
 
 // ArticleHandler は、記事についての入り口をまとめる。入り口ごとにメソッドを1つ持つ。
 type ArticleHandler struct {
-	service ArticleService
+	service   ArticleService
+	questions QuestionService
 }
 
-// NewArticleHandler は、s を使う ArticleHandler を返す。
-func NewArticleHandler(s ArticleService) *ArticleHandler {
+// NewArticleHandler は、s と q を使う ArticleHandler を返す。
+func NewArticleHandler(s ArticleService, q QuestionService) *ArticleHandler {
 	return &ArticleHandler{
-		service: s,
+		service:   s,
+		questions: q,
 	}
 }
 
@@ -45,6 +55,27 @@ type registerResponse struct {
 	Title                  string     `json:"title"`
 	QuestionsGeneratedAt   *time.Time `json:"questions_generated_at"`
 	QuestionsFailureReason *string    `json:"questions_failure_reason"`
+}
+
+// getResponse は、GET /articles/{id} が成功したときに返す JSON。記事と、その問いの一覧。
+// questions_generated_at と questions_failure_reason の読み方は、registerResponse と同じ。
+// 問いがない記事（まだ作っていない、作れなかった）では、questions は null ではなく [] になる。
+type getResponse struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// SourceURL は、利用者が元の記事を開くための URL。記事の本文は返さないので、利用者はここから読む
+	SourceURL              string             `json:"source_url"`
+	QuestionsGeneratedAt   *time.Time         `json:"questions_generated_at"`
+	QuestionsFailureReason *string            `json:"questions_failure_reason"`
+	Questions              []questionResponse `json:"questions"`
+}
+
+// questionResponse は、getResponse の中の問い1つ。
+// 読む前に見せる分だけを返す。要点と根拠は、答えになるので、ここには入れない。
+// 順番の番号は返さない。questions の並びが、読む順番を表す。
+type questionResponse struct {
+	ID   string `json:"id"`
+	Body string `json:"body"`
 }
 
 // errResponseInfo は、エラーの応答の中身。code は画面側が見分けに使う値、message は利用者にそのまま見せる文。
@@ -88,6 +119,9 @@ var (
 	apiErrNotHTML         = apiError{http.StatusUnprocessableEntity, "not_html", "この URL は Web ページではありません。記事のページの URL を入力してください。"}
 	apiErrTooLarge        = apiError{http.StatusUnprocessableEntity, "too_large", "ページが大きすぎるため、登録できません。"}
 	apiErrContentNotFound = apiError{http.StatusUnprocessableEntity, "content_not_found", "ページから記事の本文を見つけられませんでした。"}
+
+	// 記事がない（404）
+	apiErrArticleNotFound = apiError{http.StatusNotFound, "article_not_found", "記事が見つかりませんでした。"}
 
 	// こちらの失敗（500）
 	apiErrInternal = apiError{http.StatusInternalServerError, "internal_error", "サーバーで問題が起きました。時間をおいて、もう一度試してください。"}
@@ -138,22 +172,86 @@ func (h *ArticleHandler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 // newRegisterResponse は、a を応答の形に詰め直す。
-// Article は「失敗していない」を空文字で表すので、ここで null（nil）に直す。
 func newRegisterResponse(a article.Article) registerResponse {
-
-	var failureReason *string
-	if a.QuestionsFailureReason != "" {
-		failureReason = &a.QuestionsFailureReason
-	}
 
 	res := registerResponse{
 		ID:                     a.ID,
 		Title:                  a.Title,
 		QuestionsGeneratedAt:   a.QuestionsGeneratedAt,
-		QuestionsFailureReason: failureReason,
+		QuestionsFailureReason: failureReasonOrNil(a),
 	}
 
 	return res
+}
+
+// failureReasonOrNil は、a の「問いを作れなかった理由」を、応答に入れる形で返す。
+// Article は「失敗していない」を空文字で表すので、ここで null（nil）に直す。
+func failureReasonOrNil(a article.Article) *string {
+	if a.QuestionsFailureReason == "" {
+		return nil
+	}
+	return &a.QuestionsFailureReason
+}
+
+// Get は GET /articles/{id} の入り口。id の記事と、その問いの一覧を返す。
+// 返すのは読む前に見せる分だけで、要点と根拠は返さない。
+//
+// 問いがない記事も、200 で返す。まだ問いを作っていない記事は、questions が空で、日時と理由が null。
+// 問いを作れなかった記事は、questions が空で、理由が入る。
+// id の記事がないときは 404。id が UUID として読めないときも、そういう記事はないので 404。
+func (h *ArticleHandler) Get(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	found, err := h.service.Get(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, article.ErrNotFound) {
+			slog.InfoContext(r.Context(), "記事が見つからなかった", "error", err)
+			writeError(w, apiErrArticleNotFound)
+			return
+		}
+
+		// 利用者が途中で接続を切ったとき（context.Canceled）も、今はここに来て 500 になる（newRegisterError の TODO と同じ）
+		slog.ErrorContext(r.Context(), "記事を読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	// 記事を読んでから、問いを読む。2つの間に問いが保存されると、日時が null のまま問いが入った応答になるが、
+	// 画面は問いがあればそれを出せる。逆の順だと、「問いを作れた記事なのに問いが空」という、読み方のない応答になりうる
+	questions, err := h.questions.ListByArticle(r.Context(), found.ID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "記事の問いを読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	res := newGetResponse(found, questions)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
+
+// newGetResponse は、a と questions を応答の形に詰め直す。
+func newGetResponse(a article.Article, questions []question.ArticleQuestion) getResponse {
+
+	// make で作るので、問いが0個でも nil にならず、JSON では [] になる
+	qs := make([]questionResponse, 0, len(questions))
+	for _, q := range questions {
+		qs = append(qs, questionResponse{
+			ID:   q.ID,
+			Body: q.Body,
+		})
+	}
+
+	return getResponse{
+		ID:                     a.ID,
+		Title:                  a.Title,
+		SourceURL:              a.SourceURL,
+		QuestionsGeneratedAt:   a.QuestionsGeneratedAt,
+		QuestionsFailureReason: failureReasonOrNil(a),
+		Questions:              qs,
+	}
 }
 
 // newRegisterError は、RegisterByURL が返したエラーを、利用者に返す応答に直す。
