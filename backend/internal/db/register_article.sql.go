@@ -14,6 +14,7 @@ import (
 const insertArticle = `-- name: InsertArticle :exec
 INSERT INTO articles(
       final_url
+    , source_url
     , title
     , content
     , content_hash
@@ -22,11 +23,13 @@ INSERT INTO articles(
     , $2
     , $3
     , $4
+    , $5
 ) ON CONFLICT (final_url) DO NOTHING
 `
 
 type InsertArticleParams struct {
 	FinalUrl    string
+	SourceUrl   string
 	Title       string
 	Content     string
 	ContentHash string
@@ -37,6 +40,7 @@ type InsertArticleParams struct {
 func (q *Queries) InsertArticle(ctx context.Context, arg InsertArticleParams) error {
 	_, err := q.db.Exec(ctx, insertArticle,
 		arg.FinalUrl,
+		arg.SourceUrl,
 		arg.Title,
 		arg.Content,
 		arg.ContentHash,
