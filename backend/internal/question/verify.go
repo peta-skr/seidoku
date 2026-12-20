@@ -1,6 +1,7 @@
 package question
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -54,6 +55,17 @@ type VerifyResult struct {
 	FailureReason string
 }
 
+// positionedQuestion は、検証を通った問いと、その問いの本文での位置の組。
+// Verify が、問いを本文の順に並べるあいだだけ使う。
+// 位置は、並べるのにしか使わないので、VerifiedQuestion には持たせず、この型も Verify の外に出さない。
+type positionedQuestion struct {
+	// question は、検証を通った問い
+	question VerifiedQuestion
+	// pos は、問いの引用のうち、本文のいちばん前にあるものの位置。
+	// strings.Index が返すバイトの位置で、文字の数ではない。大小を比べて、並べるのにだけ使う
+	pos int
+}
+
 const (
 	// minQuestions は、記事を登録できたとするのに要る、問いの数
 	minQuestions = 2
@@ -84,24 +96,51 @@ func (r DiscardReason) String() string {
 	}
 }
 
-// Verify は、LLM が返した問いの候補を確かめ、通った問いだけを残す。
-// 形の決まりから外れた問いは、問いごと捨てて、Discarded に記録する。
+// Verify は、LLM が返した問いの候補を確かめ、通った問いだけを、本文（content）に出てくる順に並べて返す。
+//
+// 形の決まりから外れた問いと、引用が本文にない問いは、問いごと捨てて、Discarded に記録する。
+// 2つ以上の決まりに当たった問いは、最初に当たった1つだけを記録する。
+// 見出しが本文にない引用と、見出しが空白だけの引用は、見出しを空文字にして、問いは残す。
+// これは、Discarded には記録しない。
+//
+// 残った問いは、問いごとに、本文のいちばん前にある引用の位置で並べる。
+// 位置が同じ問いは、LLM が返した順のままにする。
+//
 // 残った問いが minQuestions に届かなければ、FailureReason に理由を入れ、問いは返さない。
 // 理由には、LLM が返した理由があればそれを、なければ defaultFailureReason を使う。
-// ログは出さない。捨てた記録をログに出すのは、呼ぶ側。
 //
-// TODO: 引用が本文にあるかは、まだ確かめていない。content は、それを確かめるときに使う。
+// llmResult は書き換えない。ログは出さない。捨てた記録をログに出すのは、呼ぶ側。
 func Verify(llmResult LLMResult, content string) VerifyResult {
 	var verified []VerifiedQuestion
 	var discarded []DiscardedQuestion
+	var positioned []positionedQuestion
 
 	for i, q := range llmResult.Questions {
 		reason := checkShape(q)
+		pos := -1
 		if reason == 0 {
-			verified = append(verified, VerifiedQuestion(q))
+			reason, pos = checkQuotes(q, content)
+		}
+
+		if reason == 0 {
+			q = clearMissingHeadings(q, content)
+		}
+
+		if reason == 0 {
+			positioned = append(positioned, positionedQuestion{question: VerifiedQuestion(q), pos: pos})
 		} else {
 			discarded = append(discarded, DiscardedQuestion{Index: i, Body: q.Body, Reason: reason})
 		}
+	}
+
+	// 本文に出てくる順に並べる。
+	// 位置が同じ問いは、LLM が返した順のままにするので、元の並びを保つ SortStableFunc を使う
+	slices.SortStableFunc(positioned, func(a, b positionedQuestion) int {
+		return cmp.Compare(a.pos, b.pos)
+	})
+
+	for _, p := range positioned {
+		verified = append(verified, p.question)
 	}
 
 	// 残った問いが足りなければ、問いは返さず、作れなかった理由を返す
@@ -188,4 +227,49 @@ func checkShape(q Question) DiscardReason {
 	}
 
 	return 0
+}
+
+// checkQuotes は、問いの引用が、どれも本文（content）に一字一句同じ形であるかを確かめる。
+// 空白や改行だけが違う引用も、本文にないものとして扱う。
+//
+// 引用が全部あれば、0 と、本文のいちばん前にある引用の位置を返す。位置は、問いを本文の順に並べるのに使う。
+// 本文にない引用が1つでもあれば、DiscardQuoteNotFound と -1 を返す。
+//
+// checkShape を通った問いに使う。strings.Index は、探す文字が空文字だと、
+// いつも「先頭にある」として 0 を返す。空の引用は checkShape が先に捨てるので、ここには来ない。
+// checkShape より先に呼ぶと、空の引用が通ってしまう。
+func checkQuotes(q Question, content string) (DiscardReason, int) {
+	// 本文の長さは、どの引用の位置よりも大きい。だから、最初の引用の位置で必ず置き換わる
+	firstIdx := len(content)
+
+	for _, e := range q.Evidence {
+		idx := strings.Index(content, e.Quote)
+		if idx == -1 {
+			return DiscardQuoteNotFound, idx
+		}
+
+		firstIdx = min(firstIdx, idx)
+	}
+
+	return 0, firstIdx
+}
+
+// clearMissingHeadings は、見出しが本文（content）にない引用の、見出しを空文字にした問いを返す。
+// 見出しは、その文字が本文にあるかだけを見る。# の行かどうかは問わない。
+// 空白だけの見出しも、空文字にする。「見出しがない」を表す値を、空文字の1つだけにするため。
+// 半角の空白は本文にもあるので、本文にあるかだけを見ると、空白のまま残ってしまう。
+//
+// q の Evidence は書き換えない。写しを作って、写しのほうの見出しを空にする。
+// 写さずに書き換えると、Verify に渡した LLM の返事の見出しまで、空になってしまう。
+func clearMissingHeadings(q Question, content string) Question {
+	evidences := slices.Clone(q.Evidence)
+
+	for i, e := range evidences {
+		if strings.TrimSpace(e.Heading) == "" || !strings.Contains(content, e.Heading) {
+			evidences[i].Heading = ""
+		}
+	}
+
+	q.Evidence = evidences
+	return q
 }
