@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 )
@@ -37,8 +36,8 @@ func (r *Reader) ListByArticle(ctx context.Context, articleID string) ([]Article
 	questions := []ArticleQuestion{}
 
 	// UUID として読めない ID の記事は DB にないので、問いもない
-	var id pgtype.UUID
-	if err := id.Scan(articleID); err != nil {
+	id, err := parseArticleID(articleID)
+	if err != nil {
 		return questions, nil
 	}
 
