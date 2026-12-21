@@ -5,7 +5,9 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -15,7 +17,7 @@ import (
 )
 
 // テストケースの一覧は Issue #26 にある。サブテストの名前の先頭の番号は、その一覧の番号。
-// 11 と 12（同時に呼ぶ）は、このファイルにまだない。
+// 11 と 12（同時に呼ぶ）は、TestSaveQuestionsConcurrently と TestSaveQuestionsAndReasonConcurrently。
 // 15 と 16 は一覧になく、書いていて足した。
 
 // saveTestQuestions は、保存する問いのテストデータ。検証を通った形にしてある
@@ -116,6 +118,11 @@ const (
 
 	// unknownArticleID は、UUID の形をしているが、DB にない記事の ID。
 	unknownArticleID = "00000000-0000-4000-8000-000000000000"
+
+	// saveConcurrentRounds は、同時に呼ぶテストをくり返す回数。
+	// 同時に呼んでも、たまたま順に動いて通ることがあるので、記事を替えて何度も呼ぶ。
+	// 守りを「先に見てから入れる」形に壊すと、手元では20回とも落ちた。
+	saveConcurrentRounds = 20
 )
 
 func TestSaveQuestions(t *testing.T) {
@@ -444,6 +451,105 @@ func TestSaveKeepsFirstResult(t *testing.T) {
 				t.Errorf("questions_generated_at changed: first %v, second %v", first.generatedAt.Time, second.generatedAt.Time)
 			}
 		})
+	}
+}
+
+// 同じ記事に、同時に2つ呼ぶ。どちらも成功で返り、残るのは片方の結果だけ。
+// 順に呼ぶテスト（TestSaveKeepsFirstResult）では、「先に見てから入れる」形の守りの穴に気づけないので、
+// 2つを本当に同時に走らせて確かめる。
+func TestSaveQuestionsConcurrently(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.New(t)
+
+	for i := range saveConcurrentRounds {
+		articleID := insertTestArticle(t, ctx, pool, "a"+strconv.Itoa(i))
+		// start を閉じるまで、2つの goroutine を待たせておく。閉じると、2つが同時に動き出す
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		// goroutine の中では t.Fatal を呼べないので、結果をここに持ち帰る。2つは別々の要素に書く
+		var errs [2]error
+
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions)
+		}()
+
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[1] = SaveQuestions(ctx, pool, articleID, saveTestOtherQuestions)
+		}()
+
+		close(start)
+		wg.Wait()
+
+		// あとから来たほうも、エラーにならない
+		if errs[0] != nil {
+			t.Errorf("round %d: first SaveQuestions: %v", i+1, errs[0])
+		}
+		if errs[1] != nil {
+			t.Errorf("round %d: second SaveQuestions: %v", i+1, errs[1])
+		}
+
+		// 残るのは、片方の1組だけ。どちらが先に書くかは決まらないので、どちらかと同じなら通す
+		got := selectSavedQuestions(t, ctx, pool, articleID)
+		if !reflect.DeepEqual(got, sortedEvidence(saveTestQuestions)) && !reflect.DeepEqual(got, sortedEvidence(saveTestOtherQuestions)) {
+			t.Errorf("round %d: saved questions match neither set:\n got %+v", i+1, got)
+		}
+	}
+}
+
+// 同じ記事に、問いの保存と、理由を残すのを、同時に呼ぶ。どちらも成功で返り、残るのは片方の結果だけ。
+// 問いがあれば理由は空、理由があれば問いは 0。
+func TestSaveQuestionsAndReasonConcurrently(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.New(t)
+
+	for i := range saveConcurrentRounds {
+		articleID := insertTestArticle(t, ctx, pool, "a"+strconv.Itoa(i))
+		// start を閉じるまで、2つの goroutine を待たせておく。閉じると、2つが同時に動き出す
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		// goroutine の中では t.Fatal を呼べないので、結果をここに持ち帰る。2つは別々の要素に書く
+		var errs [2]error
+
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions)
+		}()
+
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[1] = SaveFailureReason(ctx, pool, articleID, saveTestReason)
+		}()
+
+		close(start)
+		wg.Wait()
+
+		// あとから来たほうも、エラーにならない
+		if errs[0] != nil {
+			t.Errorf("round %d: SaveQuestions: %v", i+1, errs[0])
+		}
+		if errs[1] != nil {
+			t.Errorf("round %d: SaveFailureReason: %v", i+1, errs[1])
+		}
+
+		// 残るのは、片方の結果だけ。どちらが先に書くかは決まらないので、どちらかの形なら通す。
+		//   - 問いの保存が先：問いが入り、理由は空（NULL）
+		//   - 理由を残すのが先：理由が入り、問いは 0
+		// 問いも理由もある（両方が書いた）と、どちらもない（どちらも書かなかった）は、通さない
+		gotQuestions := selectSavedQuestions(t, ctx, pool, articleID)
+		gotReason := selectArticleResult(t, ctx, pool, articleID).reason
+		questionsWon := reflect.DeepEqual(gotQuestions, sortedEvidence(saveTestQuestions)) && !gotReason.Valid
+		reasonWon := len(gotQuestions) == 0 && gotReason.Valid && gotReason.String == saveTestReason
+		if !questionsWon && !reasonWon {
+			t.Errorf("round %d: want only questions or only the reason:\n got questions %+v\n got reason %+v", i+1, gotQuestions, gotReason)
+		}
 	}
 }
 
