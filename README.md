@@ -6,16 +6,16 @@
 
 記事の URL を登録すると、その記事の仕組みや理由を問う「問い」が LLM で作られる。同じ問いを、読む前（問いだけを見る）、読みながら（答えを探して書き込む）、翌日以降（本文を閉じて思い出す）の三段階で使い、翌日以降は間隔反復のアルゴリズム（FSRS）で出題日を決める。
 
-> **状態（2026年12月19日時点）：開発中**
+> **状態（2026年12月22日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると記事を登録する API が、テスト付きで動く。問いの生成は、LLM を呼んで問いの候補を受け取るところまでを書き、本物の API で測った。根拠の検証、問いの保存、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると記事を登録する API が、テスト付きで動く。問いのほうは、LLM を呼んで問いの候補を受け取る、本文と照らして検証する、DB に保存する、の3つの部品がそろった。これをつないで、記事の登録から呼ぶところ、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
 
 ## 使う流れと、今できているところ
 
 | | 流れ | 状態 |
 |---|---|---|
 | 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
-| 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 途中。LLM を呼んで、問いの候補を受け取るところまで実装済み。[本物の API で測り](experiments/question-measure/README.md)、根拠の引用130件が、すべて本文と一字一句合った。根拠の検証と保存は、これから |
+| 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 途中。部品は実装済み（LLM を呼んで問いの候補を受け取る、根拠の引用を本文と照らして検証する、検証を通った問いを保存する）。候補を受け取るところは[本物の API で測り](experiments/question-measure/README.md)、根拠の引用130件が、すべて本文と一字一句合った。3つをつないで、記事の登録から呼ぶのはこれから |
 | 3 | 読む前に問いだけを見て、読みながら答えを書き込む | これから |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
@@ -90,7 +90,9 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/internal/article/register.go`](backend/internal/article/register.go) | 記事と入力された URL の2行を、1つのトランザクションで登録する |
 | [`backend/internal/article/service.go`](backend/internal/article/service.go) | URL から記事を登録する流れ。登録済みかを探し、なければ取得して登録する。同じ URL がほぼ同時に来ても、記事は1つになる |
 | [`backend/internal/httpapi`](backend/internal/httpapi/article.go) | HTTP の入り口。失敗は、種類ごとに決めたステータス、`code`、利用者に見せる文で返す |
-| [`backend/internal/question`](backend/internal/question/claude.go) | Claude の API を呼んで、問いの候補を受け取る。[プロンプト](backend/internal/question/prompt.md)と[スキーマ](backend/internal/question/schema.json)はファイルに置き、ビルドのときに取り込む。失敗は、記事に理由を残すかどうかを決められるように、種類で返す |
+| [`backend/internal/question/claude.go`](backend/internal/question/claude.go) | Claude の API を呼んで、問いの候補を受け取る。[プロンプト](backend/internal/question/prompt.md)と[スキーマ](backend/internal/question/schema.json)はファイルに置き、ビルドのときに取り込む。失敗は、記事に理由を残すかどうかを決められるように、種類で返す |
+| [`backend/internal/question/verify.go`](backend/internal/question/verify.go) | 問いの候補を検証する。形の決まりから外れた問いと、根拠の引用が本文に一字一句同じ形でない問いを捨て、残りを本文の順に並べる。2問に届かなければ、作れなかった理由を返す |
+| [`backend/internal/question/save.go`](backend/internal/question/save.go) | 検証を通った問いを、1つのトランザクションで保存する。作れなかったときは、記事に理由を残す。同じ記事に二度書こうとしたときは、先に書いたほうを残す |
 | [`backend/cmd/measure`](backend/cmd/measure/main.go) | 本番と同じコードで、本物の API を呼んで、引用が本文と合う割合と時間を測るコマンド |
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
