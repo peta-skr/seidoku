@@ -16,18 +16,25 @@ import (
 	"github.com/peta-skr/seidoku/backend/internal/question"
 )
 
-// fakeQuestionService は QuestionService の偽物。決めておいた問いとエラーをそのまま返す。
+// fakeQuestionService は QuestionService の偽物。決めておいた問い、要点、エラーをそのまま返す。
 type fakeQuestionService struct {
-	questions []question.ArticleQuestion // ListByArticle が返す問い
-	err       error                      // ListByArticle が返すエラー
-	called    bool                       // ListByArticle が呼ばれたか
-	gotID     string                     // ListByArticle に渡された記事の ID
+	questions []question.ArticleQuestion   // ListByArticle が返す問い
+	keyPoints []question.QuestionKeyPoints // ListKeyPointsByArticle が返す要点と根拠
+	err       error                        // どちらのメソッドも返すエラー
+	called    bool                         // どちらかのメソッドが呼ばれたか
+	gotID     string                       // 呼ばれたメソッドに渡された記事の ID
 }
 
 func (q *fakeQuestionService) ListByArticle(ctx context.Context, articleID string) ([]question.ArticleQuestion, error) {
 	q.called = true
 	q.gotID = articleID
 	return q.questions, q.err
+}
+
+func (q *fakeQuestionService) ListKeyPointsByArticle(ctx context.Context, articleID string) ([]question.QuestionKeyPoints, error) {
+	q.called = true
+	q.gotID = articleID
+	return q.keyPoints, q.err
 }
 
 // テストで使う記事の ID と、問い。問いの文は自作。

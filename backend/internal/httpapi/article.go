@@ -26,6 +26,7 @@ type ArticleService interface {
 // interface で受け取る理由は、ArticleService と同じ。
 type QuestionService interface {
 	ListByArticle(ctx context.Context, articleID string) ([]question.ArticleQuestion, error)
+	ListKeyPointsByArticle(ctx context.Context, articleID string) ([]question.QuestionKeyPoints, error)
 }
 
 // ArticleHandler は、記事についての入り口をまとめる。入り口ごとにメソッドを1つ持つ。
@@ -76,6 +77,32 @@ type getResponse struct {
 type questionResponse struct {
 	ID   string `json:"id"`
 	Body string `json:"body"`
+}
+
+// keyPointsResponse は、GET /articles/{id}/key-points が成功したときに返す JSON。
+// 記事の全部の問いの、要点と根拠。問いがない記事では、questions は null ではなく [] になる。
+type keyPointsResponse struct {
+	Questions []questionKeyPointsResponse `json:"questions"`
+}
+
+// questionKeyPointsResponse は、keyPointsResponse の中の問い1つ。
+// 問いの文は返さない。画面は、GET /articles/{id} で受け取った問いと、id で突き合わせる。
+type questionKeyPointsResponse struct {
+	ID        string             `json:"id"`
+	KeyPoints []keyPointResponse `json:"key_points"`
+}
+
+// keyPointResponse は、要点1つと、その根拠の引用。
+// 1つの引用が2つの要点を支えるときは、両方の要点に入れる。画面が、番号などで引用を探さなくて済むようにする。
+type keyPointResponse struct {
+	Body     string             `json:"body"`
+	Evidence []evidenceResponse `json:"evidence"`
+}
+
+// evidenceResponse は、根拠の引用1つ。見出しのない位置の引用では、heading は null ではなく空文字になる。
+type evidenceResponse struct {
+	Quote   string `json:"quote"`
+	Heading string `json:"heading"`
 }
 
 // errResponseInfo は、エラーの応答の中身。code は画面側が見分けに使う値、message は利用者にそのまま見せる文。
@@ -252,6 +279,76 @@ func newGetResponse(a article.Article, questions []question.ArticleQuestion) get
 		QuestionsFailureReason: failureReasonOrNil(a),
 		Questions:              qs,
 	}
+}
+
+// KeyPoints は GET /articles/{id}/key-points の入り口。id の記事の全部の問いについて、要点と根拠を返す。
+// 答えになるものなので、GET /articles/{id} とは分けてある。画面は、利用者が「答えを見る」を押してから呼ぶ。
+// 押したかどうかは、ここでは確かめない。
+//
+// 問いがない記事（まだ作っていない、作れなかった）は、200 で空の一覧を返す。
+// id の記事がないとき、id が UUID として読めないときは、Get と同じく 404。
+func (h *ArticleHandler) KeyPoints(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	// 記事の中身は返さないが、先に引く。問いがない記事（200）と、記事がないとき（404）を分けるため
+	found, err := h.service.Get(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, article.ErrNotFound) {
+			slog.InfoContext(r.Context(), "記事が見つからなかった", "error", err)
+			writeError(w, apiErrArticleNotFound)
+			return
+		}
+
+		slog.ErrorContext(r.Context(), "記事を読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	questions, err := h.questions.ListKeyPointsByArticle(r.Context(), found.ID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "記事の要点と根拠を読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	res := newKeyPointsResponse(questions)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
+
+// newKeyPointsResponse は、questions を応答の形に詰め直す。
+func newKeyPointsResponse(questions []question.QuestionKeyPoints) keyPointsResponse {
+
+	// どの段の配列も make で作るので、中身が0個でも nil にならず、JSON では [] になる
+	qs := make([]questionKeyPointsResponse, 0, len(questions))
+	for _, q := range questions {
+
+		keyPoints := make([]keyPointResponse, 0, len(q.KeyPoints))
+		for _, kp := range q.KeyPoints {
+
+			evidence := make([]evidenceResponse, 0, len(kp.Evidence))
+			for _, e := range kp.Evidence {
+				evidence = append(evidence, evidenceResponse{
+					Quote:   e.Quote,
+					Heading: e.Heading,
+				})
+			}
+
+			keyPoints = append(keyPoints, keyPointResponse{
+				Body:     kp.Body,
+				Evidence: evidence,
+			})
+		}
+
+		qs = append(qs, questionKeyPointsResponse{
+			ID:        q.QuestionID,
+			KeyPoints: keyPoints,
+		})
+	}
+
+	return keyPointsResponse{Questions: qs}
 }
 
 // newRegisterError は、RegisterByURL が返したエラーを、利用者に返す応答に直す。

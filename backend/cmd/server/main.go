@@ -69,6 +69,7 @@ func run() error {
 	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)
 	mux.HandleFunc("GET /articles/{id}", h.Get)
+	mux.HandleFunc("GET /articles/{id}/key-points", h.KeyPoints)
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{
