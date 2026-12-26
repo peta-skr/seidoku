@@ -20,10 +20,11 @@ type Article struct {
 }
 
 type registerParam struct {
-	URL      string
-	FinalURL string
-	Title    string
-	Content  string
+	URL       string
+	FinalURL  string
+	SourceURL string
+	Title     string
+	Content   string
 }
 
 // register は、記事と、入力 URL から記事への対応を、なければ入れる。返すのは、入力 URL が指す記事。
@@ -34,6 +35,8 @@ type registerParam struct {
 //
 // 同じ URL がほぼ同時に2回登録されても、あとの呼び出しはエラーにならず、先に入った記事を返す。
 // URL と FinalURL は、整えたあとの値を渡す。
+// SourceURL は、取得したときの URL を、整える前のまま渡す。利用者が元の記事を開くのに使う。
+// 記事がもうあるときは、先に入っている SourceURL を残す。
 func register(ctx context.Context, pool *pgxpool.Pool, param registerParam) (Article, error) {
 
 	// contentのハッシュ値を作成
@@ -53,6 +56,7 @@ func register(ctx context.Context, pool *pgxpool.Pool, param registerParam) (Art
 	// 記事を入れる。final_url が同じ記事がもうあれば、何も入らない
 	insertArticleParams := db.InsertArticleParams{
 		FinalUrl:    param.FinalURL,
+		SourceUrl:   param.SourceURL,
 		Title:       param.Title,
 		Content:     param.Content,
 		ContentHash: contentHash,

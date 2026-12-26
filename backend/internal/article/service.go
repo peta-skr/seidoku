@@ -75,11 +75,15 @@ func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, er
 
 	// 記事と入力 URL を、なければ入れる。final_url で前からある記事に当たったときや、
 	// 取得している間に同じ URL が登録されたときは、register が前からある記事を返す
+	//
+	// 元の記事を開くための URL には、取得したときの URL を整える前のまま入れる。
+	// 実際に本文が返ってきた URL なので、利用者も開ける
 	_, err = register(ctx, s.pool, registerParam{
-		URL:      inputURL,
-		FinalURL: finalURL,
-		Title:    fetched.Title,
-		Content:  fetched.Content,
+		URL:       inputURL,
+		FinalURL:  finalURL,
+		SourceURL: fetched.FinalURL,
+		Title:     fetched.Title,
+		Content:   fetched.Content,
 	})
 	if err != nil {
 		return Article{}, err

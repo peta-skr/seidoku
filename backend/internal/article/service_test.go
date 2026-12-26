@@ -181,6 +181,14 @@ func TestRegisterByURL(t *testing.T) {
 			t.Errorf("GetArticleByFinalURL(%q): ID = %q, want %q（返った記事の ID）", finalURL, byFinal.ID.String(), got.ID)
 		}
 
+		// source_url には、転送先の URL が、整える前のまま入る。
+		// final_url は https:// に整えてあるが、こちらは実際に取得した http:// のまま
+		wantSourceURL := srv.URL + "/new"
+		sourceURL := selectSourceURL(t, ctx, pool, got.ID)
+		if sourceURL != wantSourceURL {
+			t.Errorf("source_url = %q, want %q（転送先の、整える前の URL）", sourceURL, wantSourceURL)
+		}
+
 	})
 
 	t.Run("final_url で前からある記事に当たる", func(t *testing.T) {
@@ -725,10 +733,11 @@ func seedArticle(t *testing.T, ctx context.Context, pool *pgxpool.Pool, url stri
 	t.Helper()
 
 	a, err := register(ctx, pool, registerParam{
-		URL:      url,
-		FinalURL: url,
-		Title:    seedTitle,
-		Content:  seedContent,
+		URL:       url,
+		FinalURL:  url,
+		SourceURL: url,
+		Title:     seedTitle,
+		Content:   seedContent,
 	})
 	if err != nil {
 		t.Fatalf("register: %v", err)

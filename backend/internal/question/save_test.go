@@ -555,13 +555,14 @@ func TestSaveQuestionsAndReasonConcurrently(t *testing.T) {
 
 // insertTestArticle は、まだ問いを作っていない記事を1つ入れて、ID を返す。
 // name は、記事どうしを見分けるための短い名前。final_url が重ならないようにするのに使う。
+// source_url には、final_url と同じ値を入れる。ここを使うテストは、source_url を見ないため。
 func insertTestArticle(t *testing.T, ctx context.Context, pool *pgxpool.Pool, name string) string {
 	t.Helper()
 
 	var id string
 	err := pool.QueryRow(ctx,
-		`INSERT INTO articles (final_url, title, content, content_hash)
-		 VALUES ($1, $2, $3, $4) RETURNING id::text`,
+		`INSERT INTO articles (final_url, source_url, title, content, content_hash)
+		 VALUES ($1, $1, $2, $3, $4) RETURNING id::text`,
 		"https://example.com/articles/"+name, "記事 "+name, "本文 "+name, "hash-"+name,
 	).Scan(&id)
 	if err != nil {

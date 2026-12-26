@@ -3,11 +3,13 @@
 -- 入った行でも前からあった行でも同じ形で取れるよう、RETURNING は使わず、呼ぶ側が GetArticleByFinalURL で引く。
 INSERT INTO articles(
       final_url
+    , source_url
     , title
     , content
     , content_hash
 ) VALUES (
       @final_url
+    , @source_url
     , @title
     , @content
     , @content_hash
