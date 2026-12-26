@@ -75,6 +75,7 @@ func run() error {
 	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)
 	mux.HandleFunc("GET /articles/{id}", h.Get)
+	mux.HandleFunc("GET /articles/{id}/key-points", h.KeyPoints)
 
 	// 読みながら書いた答えの入り口
 	answerHandler := httpapi.NewAnswerHandler(answer.NewService(pool))
