@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -87,9 +89,15 @@ func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (
 		}
 
 		var apiErr *anthropic.Error
+		var netErr net.Error
 		// 取り消しでもAPIのエラーでもない場合
 		if !errors.As(err, &apiErr) {
-			return LLMResult{}, &GenerateError{Kind: GenerateUnavailable, Err: err}
+			if errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF) {
+				return LLMResult{}, &GenerateError{Kind: GenerateUnavailable, Err: err}
+			}
+			// API キーもサインインもないときは、SDK が要求を送る前にエラーを返す。
+			// 通信していないので net.Error にならない。待っても直らないので、つながらない失敗と分ける
+			return LLMResult{}, &GenerateError{Kind: GenerateRequestRejected, Err: err}
 		}
 
 		switch {
