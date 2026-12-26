@@ -2,6 +2,7 @@
 SELECT
       a.id
     , a.title
+    , a.content
     , a.questions_generated_at
     , a.questions_failure_reason
 FROM

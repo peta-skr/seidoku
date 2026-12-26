@@ -1,0 +1,84 @@
+package question
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	// maxContentChars は、問いを作る本文の字数の上限。バイト数ではなく、文字の数。
+	// 仮の値。長い記事を測ってから決める
+	maxContentChars = 100_000
+
+	// refusedFailureReason は、モデルが返事を断ったときに、記事に残す文
+	refusedFailureReason = "AI がこの記事の問いを作ることを断りました。"
+	// tooLongFailureReason は、本文が maxContentChars を超えたときに、記事に残す文
+	tooLongFailureReason = "記事が長すぎるため、問いを作れませんでした。"
+)
+
+// Maker は、記事の本文から問いを作って保存する流れ（生成、検証、保存）をまとめる。
+// 起動してから変わらないもの（生成の部品と DB の接続）を持つ。
+type Maker struct {
+	generator Generator
+	pool      *pgxpool.Pool
+}
+
+// NewMaker は、g で問いの候補を作り、p の DB に保存する Maker を返す。
+func NewMaker(g Generator, p *pgxpool.Pool) *Maker {
+	return &Maker{
+		generator: g,
+		pool:      p,
+	}
+}
+
+// Make は、articleID の記事の問いを、title と content から作って保存する。
+//
+// 記事に結果が残ったら、nil を返す。結果は、次のどちらか。
+//   - 問いを作れた：検証を通った問いを保存する
+//   - 問いを作れなかった：理由を記事に残す。本文が maxContentChars を超えた、モデルが返事を断った、
+//     検証を通った問いが minQuestions に届かなかった、の3つ
+//
+// 記事にもう結果があるときも、nil を返す。前の結果は書き換えない。
+// どちらの結果になったかは返さないので、呼ぶ側は、記事を DB から読み直して知る。
+//
+// 次のときはエラーを返し、記事には何も残さない。次に呼ばれたときに、またやり直せる。
+//   - 生成に失敗した（モデルが断ったときを除く）：errors.As で *GenerateError を取り出し、Kind で種類を見る
+//   - 保存に失敗した（articleID の記事がないときを含む）
+func (m *Maker) Make(ctx context.Context, articleID, title, content string) error {
+	// 長すぎる本文は、生成を呼ばずに、理由を残して終わる
+	contentCount := utf8.RuneCountInString(content)
+	if contentCount > maxContentChars {
+		return SaveFailureReason(ctx, m.pool, articleID, tooLongFailureReason)
+	}
+
+	// 問いの候補を作成
+	result, err := m.generator.Generate(ctx, title, content)
+	if err != nil {
+		var ge *GenerateError
+		if errors.As(err, &ge) && ge.Kind == GenerateRefused {
+			return SaveFailureReason(ctx, m.pool, articleID, refusedFailureReason)
+		}
+		return err
+	}
+
+	// 自己申告は保存しない。プロンプトを直すときの材料として、ログにだけ残す
+	slog.InfoContext(ctx, "自己申告", "article_id", articleID, "unit_fit", result.SelfReport.UnitFit, "difficulties", result.SelfReport.Difficulties)
+
+	verifyResult := Verify(result, content)
+
+	// 捨てた問いは、問いを作れなかったときにも残したいので、結果で分かれる前に出す。
+	// no は、LLM が返した並びの何番目か（1始まり）
+	for _, d := range verifyResult.Discarded {
+		slog.InfoContext(ctx, "捨てた問い", "article_id", articleID, "no", d.Index+1, "body", d.Body, "reason", d.Reason.String())
+	}
+
+	if verifyResult.FailureReason != "" {
+		return SaveFailureReason(ctx, m.pool, articleID, verifyResult.FailureReason)
+	}
+
+	return SaveQuestions(ctx, m.pool, articleID, verifyResult.Questions)
+}

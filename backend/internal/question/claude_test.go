@@ -344,6 +344,44 @@ func TestGenerateNoResponse(t *testing.T) {
 			t.Errorf("err = %v, *GenerateError に包まれている", err)
 		}
 	})
+
+	t.Run("キーもサインインもない", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("要求が送られた")
+		}))
+		defer srv.Close()
+		url := srv.URL
+
+		t.Setenv("ANTHROPIC_API_KEY", "")
+		t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
+		t.Setenv("ANTHROPIC_PROFILE", "")
+		t.Setenv("ANTHROPIC_CONFIG_DIR", t.TempDir())
+
+		g := NewClaudeGenerator(anthropic.NewClient(
+			option.WithBaseURL(url),
+			option.WithMaxRetries(0),
+		))
+
+		_, err := g.Generate(t.Context(), generateTestTitle, generateTestContent)
+
+		assertGenerateErrorKind(t, err, GenerateRequestRejected)
+	})
+
+	t.Run("返事の途中で切れた", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", "1000")
+			w.Write([]byte("{type:"))
+		}))
+		defer srv.Close()
+		url := srv.URL
+
+		g := newTestGeneratorFor(url)
+
+		_, err := g.Generate(t.Context(), generateTestTitle, generateTestContent)
+
+		assertGenerateErrorKind(t, err, GenerateUnavailable)
+	})
 }
 
 func TestGenerateRequest(t *testing.T) {
