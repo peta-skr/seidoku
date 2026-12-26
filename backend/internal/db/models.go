@@ -17,6 +17,7 @@ type Article struct {
 	FetchedAt              pgtype.Timestamptz
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
+	SourceUrl              string
 }
 
 type ArticleUrl struct {

@@ -122,12 +122,13 @@ func TestGetRegisteredArticle(t *testing.T) {
 }
 
 // insertArticle は、記事の行と、入力された URL の行を入れて、記事の id を返す。
+// source_url には、final_url と同じ値を入れる。ここを使うテストは、source_url を見ないため。
 func insertArticle(t *testing.T, ctx context.Context, pool *pgxpool.Pool, data testData) pgtype.UUID {
 	t.Helper()
 
 	var id pgtype.UUID
 	err := pool.QueryRow(ctx,
-		"INSERT INTO articles (final_url, title, content, content_hash, questions_generated_at, questions_failure_reason) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+		"INSERT INTO articles (final_url, source_url, title, content, content_hash, questions_generated_at, questions_failure_reason) VALUES ($1, $1, $2, $3, $4, $5, $6) RETURNING id",
 		data.finalURL, data.title, data.content, data.contentHash, data.questionsGeneratedAt, data.questionsFailureReason,
 	).Scan(&id)
 	if err != nil {

@@ -59,11 +59,11 @@ func TestArticlesReasonRequiresGeneratedAt(t *testing.T) {
 
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// final_url は一意なので、ケースごとに変える
+			// final_url は一意なので、ケースごとに変える。source_url には同じ値を入れる（ここでは見ないため）
 			finalURL := "https://example.com/articles/" + string(rune('a'+i))
 			_, err := pool.Exec(ctx,
-				`INSERT INTO articles (final_url, title, content, content_hash, questions_generated_at, questions_failure_reason)
-				 VALUES ($1, '題', '本文', 'hash', $2, $3)`,
+				`INSERT INTO articles (final_url, source_url, title, content, content_hash, questions_generated_at, questions_failure_reason)
+				 VALUES ($1, $1, '題', '本文', 'hash', $2, $3)`,
 				finalURL, tt.generatedAt, tt.reason)
 
 			assertConstraint(t, err, checkViolation, tt.want)
@@ -87,7 +87,7 @@ func TestUniqueConstraints(t *testing.T) {
 	}{
 		{
 			name: "記事：取得したときの URL が同じ",
-			sql:  "INSERT INTO articles (final_url, title, content, content_hash) VALUES ($1, '題', '本文', 'hash')",
+			sql:  "INSERT INTO articles (final_url, source_url, title, content, content_hash) VALUES ($1, $1, '題', '本文', 'hash')",
 			args: []any{articleWithQuestionsA.article.finalURL},
 			want: "articles_final_url_key",
 		},

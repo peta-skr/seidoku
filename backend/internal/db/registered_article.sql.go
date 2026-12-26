@@ -46,6 +46,7 @@ const getRegisteredArticle = `-- name: GetRegisteredArticle :one
 SELECT
       a.id
     , a.title
+    , a.content
     , a.questions_generated_at
     , a.questions_failure_reason
 FROM
@@ -60,6 +61,7 @@ WHERE
 type GetRegisteredArticleRow struct {
 	ID                     pgtype.UUID
 	Title                  string
+	Content                string
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
 }
@@ -70,6 +72,7 @@ func (q *Queries) GetRegisteredArticle(ctx context.Context, url string) (GetRegi
 	err := row.Scan(
 		&i.ID,
 		&i.Title,
+		&i.Content,
 		&i.QuestionsGeneratedAt,
 		&i.QuestionsFailureReason,
 	)
