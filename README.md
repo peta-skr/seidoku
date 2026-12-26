@@ -8,7 +8,7 @@
 
 > **状態（2026年12月26日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API を、テスト付きで書いた。問いを読む入り口、復習、画面はこれから作る。画面がまだないので、スクリーンショットはない。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。復習と画面はこれから作る。画面がまだないので、スクリーンショットはない。
 
 ## 使う流れと、今できているところ
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
 | 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 実装済み。記事を登録すると、LLM を呼んで問いの候補を受け取り、根拠の引用を本文と照らして検証し、通った問いを保存する。2問に届かなければ、作れなかった理由を記事に残す。候補を受け取るところは[本物の API で測り](experiments/question-measure/README.md)、根拠の引用130件が、すべて本文と一字一句合った。登録から保存までを、本物の API で通して動かすのはこれから |
-| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | これから |
+| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 途中。API は実装済み。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録する。画面はこれから |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
 フェーズ1で作るものと作らないものは [docs/phase1-scope.md](docs/phase1-scope.md) にある。
@@ -94,10 +94,12 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/internal/question/verify.go`](backend/internal/question/verify.go) | 問いの候補を検証する。形の決まりから外れた問いと、根拠の引用が本文に一字一句同じ形でない問いを捨て、残りを本文の順に並べる。2問に届かなければ、作れなかった理由を返す |
 | [`backend/internal/question/save.go`](backend/internal/question/save.go) | 検証を通った問いを、1つのトランザクションで保存する。作れなかったときは、記事に理由を残す。同じ記事に二度書こうとしたときは、先に書いたほうを残す |
 | [`backend/internal/question/make.go`](backend/internal/question/make.go) | 生成、検証、保存をつなぐ。長すぎる本文では LLM を呼ばない。やり直せば通るかもしれない失敗では、記事に何も残さない |
+| [`backend/internal/question/reader.go`](backend/internal/question/reader.go) | 保存した問いを読む。読む前に見せる問いと、答えになる要点と根拠を、別々に返す |
+| [`backend/internal/answer`](backend/internal/answer/finish.go) | 読みながら書いた答えを、1つのトランザクションで記録する。記事の問いが全部そろっていなければ断る。二度目に届いたときは、先の記録を残す |
 | [`backend/cmd/measure`](backend/cmd/measure/main.go) | 本番と同じコードで、本物の API を呼んで、引用が本文と合う割合と時間を測るコマンド |
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
-| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `/healthz` と `POST /articles` |
+| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers` |
 
 `cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。
 
@@ -138,6 +140,9 @@ curl http://localhost:8080/healthz
 # 本物の Claude の API を呼ぶので、サーバーを起動する端末に ANTHROPIC_API_KEY が要る（なければ ant auth login のサインインを使う）。
 # 数十秒かかり、記事1本で 0.07〜0.19 ドルほどの費用がかかる
 curl -X POST http://localhost:8080/articles -H "Content-Type: application/json" -d '{"url": "https://go.dev/blog/context"}'
+
+# 記事と問いを見る。<id> には、登録したときに返った記事の ID を入れる
+curl http://localhost:8080/articles/<id>
 ```
 
 マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) にある。
