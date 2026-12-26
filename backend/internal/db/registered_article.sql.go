@@ -11,10 +11,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getArticle = `-- name: GetArticle :one
+SELECT
+      id
+    , title
+    , source_url
+    , questions_generated_at
+    , questions_failure_reason
+FROM
+    articles
+WHERE
+    id = $1
+`
+
+type GetArticleRow struct {
+	ID                     pgtype.UUID
+	Title                  string
+	SourceUrl              string
+	QuestionsGeneratedAt   pgtype.Timestamptz
+	QuestionsFailureReason pgtype.Text
+}
+
+func (q *Queries) GetArticle(ctx context.Context, id pgtype.UUID) (GetArticleRow, error) {
+	row := q.db.QueryRow(ctx, getArticle, id)
+	var i GetArticleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.SourceUrl,
+		&i.QuestionsGeneratedAt,
+		&i.QuestionsFailureReason,
+	)
+	return i, err
+}
+
 const getArticleByFinalURL = `-- name: GetArticleByFinalURL :one
 SELECT
       id
     , title
+    , source_url
     , questions_generated_at
     , questions_failure_reason
 FROM
@@ -26,6 +61,7 @@ WHERE
 type GetArticleByFinalURLRow struct {
 	ID                     pgtype.UUID
 	Title                  string
+	SourceUrl              string
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
 }
@@ -36,6 +72,7 @@ func (q *Queries) GetArticleByFinalURL(ctx context.Context, finalUrl string) (Ge
 	err := row.Scan(
 		&i.ID,
 		&i.Title,
+		&i.SourceUrl,
 		&i.QuestionsGeneratedAt,
 		&i.QuestionsFailureReason,
 	)
@@ -46,6 +83,7 @@ const getRegisteredArticle = `-- name: GetRegisteredArticle :one
 SELECT
       a.id
     , a.title
+    , a.source_url
     , a.content
     , a.questions_generated_at
     , a.questions_failure_reason
@@ -61,6 +99,7 @@ WHERE
 type GetRegisteredArticleRow struct {
 	ID                     pgtype.UUID
 	Title                  string
+	SourceUrl              string
 	Content                string
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
@@ -72,6 +111,7 @@ func (q *Queries) GetRegisteredArticle(ctx context.Context, url string) (GetRegi
 	err := row.Scan(
 		&i.ID,
 		&i.Title,
+		&i.SourceUrl,
 		&i.Content,
 		&i.QuestionsGeneratedAt,
 		&i.QuestionsFailureReason,

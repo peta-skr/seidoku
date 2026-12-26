@@ -70,8 +70,10 @@ func run() error {
 	generator := question.NewClaudeGenerator(anthropic.NewClient())
 	maker := question.NewMaker(generator, pool)
 	service := article.NewService(pool, fetcher, maker)
-	h := httpapi.NewArticleHandler(service)
+	reader := question.NewReader(pool)
+	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)
+	mux.HandleFunc("GET /articles/{id}", h.Get)
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{

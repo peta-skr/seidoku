@@ -3,12 +3,17 @@ package article
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
+
+// ErrNotFound は、渡された ID の記事が DB にないときに、Get が返すエラー。
+var ErrNotFound = errors.New("article: not found")
 
 // questionMaker は、登録した記事の問いを作る係。実物は question.Maker で、main.go が渡す。
 // article が question を import しなくて済むように、使うメソッドだけをここに書く。
@@ -103,7 +108,7 @@ func (s *Service) ensureQuestions(ctx context.Context, inputURL string) (Article
 
 	// 日時があれば、問いを作れたか、作れなかった理由が残っているか。どちらも、もう作らない
 	if registered.QuestionsGeneratedAt.Valid {
-		return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+		return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
 	}
 
 	// 渡すのは、取得した本文ではなく、DB にある本文。引用が、DB の本文とずれないようにするため。
@@ -118,5 +123,25 @@ func (s *Service) ensureQuestions(ctx context.Context, inputURL string) (Article
 		return Article{}, err
 	}
 
-	return newArticle(registered.ID, registered.Title, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+	return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+}
+
+// Get は、id の記事を返す。
+// 記事が DB にないときは、ErrNotFound を返す（errors.Is で見分ける）。
+// id が UUID として読めないときも、そういう記事は DB にないので、ErrNotFound を返す。
+func (s *Service) Get(ctx context.Context, id string) (Article, error) {
+	var articleID pgtype.UUID
+	if err := articleID.Scan(id); err != nil {
+		return Article{}, fmt.Errorf("%w: %q", ErrNotFound, id)
+	}
+
+	found, err := db.New(s.pool).GetArticle(ctx, articleID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Article{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+		}
+		return Article{}, err
+	}
+
+	return newArticle(found.ID, found.Title, found.SourceUrl, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
 }
