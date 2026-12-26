@@ -11,15 +11,17 @@ import (
 	"testing"
 
 	"github.com/peta-skr/seidoku/backend/internal/article"
+	"github.com/peta-skr/seidoku/backend/internal/question"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
 
 // fakeArticleService は ArticleService の偽物。決めておいた記事とエラーをそのまま返す。
 // 本物の Service とつながることは、このパッケージのテストでは確かめない。
 type fakeArticleService struct {
-	article article.Article // RegisterByURL が返す記事
-	err     error           // RegisterByURL が返すエラー
+	article article.Article // RegisterByURL と Get が返す記事
+	err     error           // RegisterByURL と Get が返すエラー
 	called  bool            // RegisterByURL が呼ばれたか
+	gotID   string          // Get に渡された ID
 }
 
 func (a *fakeArticleService) RegisterByURL(ctx context.Context, rawURL string) (article.Article, error) {
@@ -27,7 +29,13 @@ func (a *fakeArticleService) RegisterByURL(ctx context.Context, rawURL string) (
 	return a.article, a.err
 }
 
+func (a *fakeArticleService) Get(ctx context.Context, id string) (article.Article, error) {
+	a.gotID = id
+	return a.article, a.err
+}
+
 // Register が、RegisterByURL の結果（記事かエラー）を決めた形の応答に直すことを確かめる。
+// Register は問いの処理（QuestionService）を使わないので、このファイルのテストでは nil を渡す。
 func TestRegister(t *testing.T) {
 
 	t.Run("成功", func(t *testing.T) {
@@ -44,7 +52,7 @@ func TestRegister(t *testing.T) {
 			},
 			err: nil,
 		}
-		h := NewArticleHandler(fake)
+		h := NewArticleHandler(fake, nil)
 		rec := httptest.NewRecorder()
 		h.Register(rec, req)
 
@@ -100,7 +108,7 @@ func TestRegister(t *testing.T) {
 			fake := &fakeArticleService{
 				err: tt.err,
 			}
-			h := NewArticleHandler(fake)
+			h := NewArticleHandler(fake, nil)
 			rec := httptest.NewRecorder()
 			h.Register(rec, req)
 
@@ -159,6 +167,15 @@ var registerErrorTests = []struct {
 		wantMessage: apiErrTimeout.message,
 	},
 
+	// 問いを作る API に届かなかった。やり直せば通る可能性がある
+	{
+		name:        "問いを作る API が混んでいる",
+		err:         &question.GenerateError{Kind: question.GenerateUnavailable},
+		wantStatus:  http.StatusBadGateway,
+		wantCode:    "generation_unavailable",
+		wantMessage: apiErrGenerationUnavailable.message,
+	},
+
 	// 記事として取れなかった。やり直しても通らない
 	{
 		name:        "相手が 404 を返した",
@@ -205,6 +222,27 @@ var registerErrorTests = []struct {
 
 	// こちらの失敗
 	{
+		name:        "API のキーが違う",
+		err:         &question.GenerateError{Kind: question.GenerateRequestRejected},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
+	{
+		name:        "API の返事を読めない",
+		err:         &question.GenerateError{Kind: question.GenerateInvalidOutput},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
+	{
+		name:        "API の出力が上限で切れた",
+		err:         &question.GenerateError{Kind: question.GenerateTruncated},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
+	{
 		name:        "知らないエラー",
 		err:         errors.New("DB が落ちた"),
 		wantStatus:  http.StatusInternalServerError,
@@ -238,7 +276,7 @@ func TestRegisterInvalidRequest(t *testing.T) {
 					Title: "Go の context を読む",
 				},
 			}
-			h := NewArticleHandler(fake)
+			h := NewArticleHandler(fake, nil)
 			rec := httptest.NewRecorder()
 			h.Register(rec, req)
 

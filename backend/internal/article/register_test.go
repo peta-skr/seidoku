@@ -12,6 +12,7 @@ import (
 //   1. 新しい記事のとき
 //      - 返ってきた Article の Title が渡した値で、QuestionsGeneratedAt が nil、QuestionsFailureReason が空文字
 //      - articles に行があり、content_hash が content の SHA-256 の16進数と一致する
+//      - source_url に、渡した SourceURL がそのまま入っている
 //      - article_urls に入力 URL の行があり、article_id が返ってきた ID と同じ
 //   2. 入力 URL が登録済みのとき
 //      - 同じ入力 URL で、FinalURL だけ変えて2回呼ぶ。2回目は成功し、1回目の記事が返る
@@ -19,24 +20,28 @@ import (
 //   3. final_url が登録済みのとき
 //      - 同じ FinalURL で、入力 URL だけ変えて2回呼ぶ。2回目は成功し、1回目の記事が返る
 //      - article_urls に2回目の入力 URL の行が足され、article_id が1回目の記事の ID と同じ
+//      - 記事の source_url は、1回目の値のまま
 
 // 記事 A と B は成功するデータ。URL は urlnorm で整えたあとの形にしてある。
 //
 // A は入力 URL と final_url をわざと変えてある。同じ値だと、実装が2つを
 // 取り違えていてもテストが通ってしまうため。
+// SourceURL は、整える前の形（www. あり、末尾の / あり）にしてある。理由は同じ。
 var articleA = registerParam{
-	URL:      "https://example.com/go-context",
-	FinalURL: "https://example.com/articles/go-context",
-	Title:    "Go の context を理解する",
-	Content:  "Go の context は、キャンセルと期限を関数の間で伝える仕組みです。",
+	URL:       "https://example.com/go-context",
+	FinalURL:  "https://example.com/articles/go-context",
+	SourceURL: "https://www.example.com/articles/go-context/",
+	Title:     "Go の context を理解する",
+	Content:   "Go の context は、キャンセルと期限を関数の間で伝える仕組みです。",
 }
 
 // B は転送がなかった記事。入力 URL と final_url が同じ。
 var articleB = registerParam{
-	URL:      "https://example.com/articles/short-note",
-	FinalURL: "https://example.com/articles/short-note",
-	Title:    "短いメモ",
-	Content:  "短いメモです。",
+	URL:       "https://example.com/articles/short-note",
+	FinalURL:  "https://example.com/articles/short-note",
+	SourceURL: "https://example.com/articles/short-note",
+	Title:     "短いメモ",
+	Content:   "短いメモです。",
 }
 
 // content の SHA-256。sha256sum で別に計算した値。
@@ -47,18 +52,21 @@ const (
 
 // 入力 URL だけ A と同じデータ。入力 URL はもう A を指しているので、register は A の記事を返す。
 var sameURLAsA = registerParam{
-	URL:      "https://example.com/go-context",
-	FinalURL: "https://example.com/articles/another",
-	Title:    "別の記事",
-	Content:  "別の本文です。",
+	URL:       "https://example.com/go-context",
+	FinalURL:  "https://example.com/articles/another",
+	SourceURL: "https://example.com/articles/another",
+	Title:     "別の記事",
+	Content:   "別の本文です。",
 }
 
 // final_url だけ A と同じデータ。記事はもうあるので、register は入力 URL を A の記事に足して、A の記事を返す。
+// SourceURL は A と違う形（www. なし、末尾の / なし）にしてある。A の SourceURL が書き換わらないことを見るため。
 var sameFinalURLAsA = registerParam{
-	URL:      "https://example.com/another-entrance",
-	FinalURL: "https://example.com/articles/go-context",
-	Title:    "別のタイトル",
-	Content:  "別の本文です。",
+	URL:       "https://example.com/another-entrance",
+	FinalURL:  "https://example.com/articles/go-context",
+	SourceURL: "https://example.com/articles/go-context",
+	Title:     "別のタイトル",
+	Content:   "別の本文です。",
 }
 
 func TestRegister(t *testing.T) {
@@ -105,6 +113,17 @@ func TestRegister(t *testing.T) {
 		contentHashB := selectContentHash(t, ctx, pool, gotB.ID)
 		if contentHashB != hashB {
 			t.Errorf("B: content_hash = %q, want %q", contentHashB, hashB)
+		}
+
+		// source_url確認。整える前の形のまま入っているか
+		sourceURLA := selectSourceURL(t, ctx, pool, gotA.ID)
+		if sourceURLA != articleA.SourceURL {
+			t.Errorf("A: source_url = %q, want %q", sourceURLA, articleA.SourceURL)
+		}
+
+		sourceURLB := selectSourceURL(t, ctx, pool, gotB.ID)
+		if sourceURLB != articleB.SourceURL {
+			t.Errorf("B: source_url = %q, want %q", sourceURLB, articleB.SourceURL)
 		}
 
 		// 他フィールド確認
@@ -187,6 +206,12 @@ func TestRegister(t *testing.T) {
 			t.Errorf("GetRegisteredArticle(%q): ID = %q, want %q (A の ID)", sameFinalURLAsA.URL, a.ID.String(), gotA.ID)
 		}
 
+		// A の source_url が、2回目の値に書き換わっていないか
+		sourceURL := selectSourceURL(t, ctx, pool, gotA.ID)
+		if sourceURL != articleA.SourceURL {
+			t.Errorf("source_url = %q, want %q (A の SourceURL)", sourceURL, articleA.SourceURL)
+		}
+
 	})
 }
 
@@ -205,6 +230,22 @@ func selectContentHash(t *testing.T, ctx context.Context, pool *pgxpool.Pool, id
 	}
 
 	return gotHash
+}
+
+// selectSourceURL は、id の記事の source_url を DB から直接引く。
+func selectSourceURL(t *testing.T, ctx context.Context, pool *pgxpool.Pool, id string) string {
+	t.Helper()
+
+	var got string
+	err := pool.QueryRow(ctx,
+		"SELECT source_url FROM articles WHERE id = $1",
+		id,
+	).Scan(&got)
+	if err != nil {
+		t.Fatalf("select source_url of %s: %v", id, err)
+	}
+
+	return got
 }
 
 // countArticlesByFinalURL は、final_url が一致する articles の行の数を DB から直接数える。

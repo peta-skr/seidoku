@@ -8,6 +8,10 @@ seidoku の API サーバー（Go）。構成と道具を選んだ理由は [ADR
 |---|---|
 | `cmd/server/` | API サーバーの入り口 |
 | `cmd/measure/` | 本物の API で問いを生成して、引用が本文と合う割合と時間を測るコマンド |
+| `internal/urlnorm/` | 同じ記事かを比べるために、URL を整える |
+| `internal/article/` | 記事の取得（ページを取り、本文を Markdown 風の文字列にする）と、登録 |
+| `internal/question/` | 問いの生成（Claude の API を呼んで、問いの候補を受け取る）、検証（引用を本文と照らす）、保存と、この3つをつなぐ流れ。プロンプトとスキーマも、ここにある |
+| `internal/httpapi/` | HTTP の入り口（ハンドラ）。結果とエラーを、JSON の応答に直す |
 | `migrations/` | goose のマイグレーション（SQL）。sqlc もここをスキーマとして読む |
 | `internal/db/queries/` | sqlc に渡すクエリ（SQL） |
 | `internal/db/` | sqlc が生成する Go のコード。手で直さない |
@@ -36,6 +40,8 @@ go test ./...
 # サーバーを起動する
 DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
 ```
+
+記事を登録すると、本物の Claude の API を呼んで問いを作る。クレジットを使う。認証は、下の「問いの生成を測る」と同じ。キーもサインインもなくても、サーバーは起動する。
 
 接続先は `.env.example` にある。テストは `TEST_DATABASE_URL` があればそこに、なければ compose のテスト用 DB につなぐ。
 
