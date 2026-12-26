@@ -84,6 +84,7 @@ SELECT
       a.id
     , a.title
     , a.source_url
+    , a.content
     , a.questions_generated_at
     , a.questions_failure_reason
 FROM
@@ -99,6 +100,7 @@ type GetRegisteredArticleRow struct {
 	ID                     pgtype.UUID
 	Title                  string
 	SourceUrl              string
+	Content                string
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
 }
@@ -110,6 +112,7 @@ func (q *Queries) GetRegisteredArticle(ctx context.Context, url string) (GetRegi
 		&i.ID,
 		&i.Title,
 		&i.SourceUrl,
+		&i.Content,
 		&i.QuestionsGeneratedAt,
 		&i.QuestionsFailureReason,
 	)
