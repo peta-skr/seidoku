@@ -13,6 +13,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/answer"
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/httpapi"
 	"github.com/peta-skr/seidoku/backend/internal/question"
@@ -74,6 +75,10 @@ func run() error {
 	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)
 	mux.HandleFunc("GET /articles/{id}", h.Get)
+
+	// 読みながら書いた答えの入り口
+	answerHandler := httpapi.NewAnswerHandler(answer.NewService(pool))
+	mux.HandleFunc("POST /articles/{id}/answers", answerHandler.Finish)
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{
