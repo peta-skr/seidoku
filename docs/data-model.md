@@ -10,6 +10,7 @@
 - 更新：2026年12月13日（LLM の呼び出し方を決めた（[ADR 0003](adr/0003-question-generation-llm.md)）のに合わせて、問いを作れなかった理由の出どころ、問いの順番の決め方、LLM が返す形を直した）
 - 更新：2026年12月19日（記事に、元の記事を開くための URL（`source_url`）を持たせると決めた。取得したときの URL を、整える前のまま入れる）
 - 更新：2026年12月19日（問いの保存を書いて、順番の番号の振り方の文を直した。同じ記事に結果を二度書こうとしたときは先に書いたほうを残す、保存するときにも2問以上あるかを確かめる、と書き足した）
+- 更新：2026年12月26日（`users` と `question_answers` のマイグレーションを書いて、フェーズ1の利用者の入れ方、答えが空の行を断る制約、問いや利用者を消したときの扱いを決めた。途中まで埋めた答えはブラウザに持つと決めた）
 - 状態：決定
 - 関連：[フェーズ1の範囲](phase1-scope.md)、[ADR 0001](adr/0001-scheduling.md)、[ADR 0003](adr/0003-question-generation-llm.md)、[企画メモ 6.3](../portfolio-plan.md)
 
@@ -120,7 +121,7 @@ self_report           自己申告
 - **復習のときに書いた答え**：復習では、答えを考えるために要点を書き出せる（任意）が、書いた文は保存しない。過去の復習で書いた答えを、あとから見返すことはないと考えているため
 - **読むのにかかった時間**：時計で測って手元の Markdown に書く。検証のための記録で、アプリの機能ではないため
 - **設定**（1日の復習数5問、1日の記事数1本、目標の想起確率 0.9、`EnableShortTerm` を false）：プロトタイプではコードに直接書く
-- **途中まで埋めた答え**：データベースには保存しない。1本の記事を埋めるのに20分以上かかるので、再読み込みで入力が消えないようにブラウザの側で一時的に持つかどうかは、画面を作るときに決める
+- **途中まで埋めた答え**：データベースには保存しない。1本の記事を埋めるのに20分以上かかるので、再読み込みで入力が消えないように、ブラウザの側で一時的に持つ
 
 ## 2. 数え方と判定
 
@@ -136,7 +137,7 @@ self_report           自己申告
 
 ## 3. テーブルの一覧
 
-ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。
+ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。
 
 | テーブル              | 1章での呼び方              | 1行が表すもの                                      |
 | --------------------- | -------------------------- | -------------------------------------------------- |
@@ -249,10 +250,21 @@ erDiagram
 - 記事の行の読み方は3通りある（1章）。理由だけがあって日時がない行は、どの読み方にも当てはまらないので、入れられなくする
 - 2026年11月28日に PostgreSQL 16 で確かめた。日時も理由もない行、日時だけがある行、両方がある行は入り、理由だけがある行は入らなかった
 
+答えの行の読み方を守る制約：
+
+- `question_answers` に CHECK 制約（`question_answers_answer_required_check`）を付け、要点を見て終えていない行には、空でない答えが要るようにする。空白だけの答えも、空とみなす
+- 要点を見て終えた行は、答えが空でも、書きかけでも入る
+
+フェーズ1の利用者：
+
+- 利用者は1人だけなので、マイグレーションで `users` に1行を入れておく。ID は決まった値にし、API は、いつもその利用者として記録する
+
 記事を消したときの扱い：
 
 - `article_urls` の `article_id` は `ON DELETE CASCADE` にする。記事を消すと、その記事を指す URL の行も一緒に消える。指す記事がない URL の行は残さない
 - `questions` の `article_id`、`key_points` と `evidence_quotes` の `question_id`、`evidence_key_points` の2本の複合 FK も `ON DELETE CASCADE` にする。記事を消すと、その記事の問い、要点、根拠の引用、引用と要点の結び付きも一緒に消える。記事のない問いには使い道がないため
+- ただし、答えがある問いは消せない（`question_answers` の `question_id` は `ON DELETE RESTRICT`）。その問いがある記事も消せない。利用者が書いた答えは作り直せないので、黙って消えないようにする
+- `question_answers` の `user_id` は `ON DELETE CASCADE` にする。利用者を消すと、その人の答えも一緒に消える
 
 要点から引用をたどるためのインデックス：
 

@@ -53,3 +53,16 @@ type Question struct {
 	Position  int32
 	Body      string
 }
+
+type QuestionAnswer struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	QuestionID pgtype.UUID
+	Answer     string
+	GaveUp     bool
+	FinishedAt pgtype.Timestamptz
+}
+
+type User struct {
+	ID pgtype.UUID
+}
