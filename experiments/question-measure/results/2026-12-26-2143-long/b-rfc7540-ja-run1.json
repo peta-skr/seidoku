@@ -1,0 +1,376 @@
+{
+  "id": "b",
+  "slug": "rfc7540-ja",
+  "run": 1,
+  "url": "https://summerwind.jp/docs/rfc7540/",
+  "final_url": "https://summerwind.jp/docs/rfc7540/",
+  "title": "Hypertext Transfer Protocol Version 2 (HTTP/2)",
+  "content_chars": 115668,
+  "content_sha256": "98a8cd4a2ffe6e4324c78c9da04af96baa8b388c018c83caa2fd5bdb2011192f",
+  "started_at": "2026-12-26T21:43:14.5056797+09:00",
+  "elapsed_sec": 53.6059721,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiQMeT5d6dEBJHW6rWwPs",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 86364,
+    "output_tokens": 6752,
+    "thinking_tokens": 3657,
+    "usage": {
+      "input_tokens": 86364,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 6752,
+      "output_tokens_details": {
+        "thinking_tokens": 3657
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "HTTP/1.x のクライアントが同じサーバーに複数の TCP 接続を張っていたのはなぜか。HTTP/2 はそれをどう解消し、その結果ネットワーク全体として何を得るか。",
+        "key_points": [
+          "HTTP/1.1 のパイプラインでは行頭ブロッキングが残るため、並行性を確保するには接続を増やすしかなかった。",
+          "HTTP/2 では各リクエスト/レスポンスを独立したストリームに載せて1本の接続上で交互に流すので、1つの停滞が他のリクエストを止めない。",
+          "使う TCP 接続が少なくなるため他のフローとの競合が減り、接続が長く使われ、ネットワーク容量を有効に使える。"
+        ],
+        "evidence": [
+          {
+            "quote": "HTTP/1.1 ではリクエストパイプラインが追加されましたが、それはリクエストの並列化に部分的に取り組んだだけで、今でも行頭ブロッキングに悩まされています。",
+            "heading": "1. はじめに",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "そのため、多数のリクエストを生成する必要がある HTTP/1.0 や HTTP/1.1 のクライアントは、並行性やレイテンシを減らすためにサーバーに対して複数の接続を使用します。",
+            "heading": "1. はじめに",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ストリームは他のストリームとは独立しているため、リクエストのブロックや停止が、他のリクエストの進捗を妨げることはありません。",
+            "heading": "2. HTTP/2 プロトコルの概要",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "これは他のフローとの競合を減らし、接続寿命が長くなることを意味します。",
+            "heading": "1. はじめに",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTTP/2 のヘッダー圧縮が状態を持つ方式であることは、ヘッダーを運ぶフレームの送り方や、不要になったストリームのヘッダーフレームの受信側での扱いに、どのような制約をもたらすか。",
+        "key_points": [
+          "圧縮・伸張のコンテキストは接続全体で1つずつ共有されるため、ヘッダーを運ぶフレームは受信側の圧縮状態そのものを書き換える。",
+          "そのため、ストリームを破棄・無視する場合でもヘッダーブロックは再構築して伸張しないと、送受信の圧縮状態がずれてしまう。",
+          "ヘッダーブロックは他の種類や他のストリームのフレームを挟まず連続して送り、論理的に1つのフレームとして扱えるようにする。"
+        ],
+        "evidence": [
+          {
+            "quote": "ヘッダー圧縮は状態を持ちます。1つの圧縮コンテキストと1つの伸長コンテキストがコネクション全体で使用されます。",
+            "heading": "4.3. ヘッダーの圧縮と伸張",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ヘッダーブロックは、他の種類のフレームや他のストリームのフレームの間に挟み込まれずに、連続した一連のフレームとして送信されなければなりません (MUST)。",
+            "heading": "4.3. ヘッダーの圧縮と伸張",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "ヘッダーブロックフラグメントは HEADERS、PUSH_PROMISE、CONTINUATION フレームのペイロードでのみ送信できます。これらのフレームは、受信者が保持する圧縮コンテキストを変更するデータを転送するためです。HEADERS、PUSH_PROMISE、CONTINUATION フレームを受信したエンドポイントは、フレームの破棄が発生したような場合であっても、ヘッダーブロックを再構築し、伸張する必要があります。",
+            "heading": "4.3. ヘッダーの圧縮と伸張",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "これらのフレームの処理に失敗すると、フロー制御やヘッダー圧縮の状態が同期されない可能性があります。",
+            "heading": "6.8. GOAWAY",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTTP/2 のフロー制御は何を防ぐために、受信者がウインドウを告知する形で設けられているのか。また、制御用フレームを対象外にしている理由と、フロー制御が不要な受信者がどう振る舞えばよいかを説明せよ。",
+        "key_points": [
+          "1本の接続に多重化されたストリーム同士が干渉し合わないよう、受信者が受け入れ可能な量を告知し、処理できないストリームがあっても他を進められるようにする。",
+          "対象はデータを運ぶフレームだけで、制御用フレームはウインドウを消費しないため、重要な制御がフロー制御で詰まらない。",
+          "プロトコル上は無効化できないが、最大のウインドウを告知して受信のたびに更新し続ければ実質的に無効にできる。"
+        ],
+        "evidence": [
+          {
+            "quote": "フロー制御の仕組みは、同一コネクション上でストリームが互いに破壊的な干渉をしないことを保証します。",
+            "heading": "5.2. フロー制御",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "この文書で述べられるフレームのうち、DATA フレームのみがフロー制御の対象となります。他の全てのフレームタイプは、通知されたフロー制御ウインドウの容量を消費しません。これは、重要なコントロールフレームがフロー制御によりブロックされないことを保証します。",
+            "heading": "5.2.1. フロー制御の原則",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "フロー制御は、受信者があるストリームのデータの処理ができない状況であっても、同一コネクション上の他のストリームの処理を継続したい場合に対応します。",
+            "heading": "5.2.2. 適切なフロー制御の使用",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "この機能を必要としない構成では、最大サイズ (2^31-1) のフロー制御ウインドウを通知し、データの受信時に WINDOW_UPDATE フレームを送信することで、このウインドウを維持できます。これは受信者におけるフロー制御を実質的に無効化します。",
+            "heading": "5.2.2. 適切なフロー制御の使用",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "接続が途中で失われたとき、HTTP/1.1 では冪等でないリクエストを再試行できなかったのに対し、HTTP/2 ではどのような仕組みで「安全に再試行できるリクエスト」を判別できるのか。また、その判別を正しく保つためにサーバー側に課される条件は何か。",
+        "key_points": [
+          "接続終了の通知に処理した可能性のある最大ストリームIDが含まれ、それより大きいIDのリクエストは未処理として新しい接続で再実行できる。",
+          "アプリケーション処理前に拒否したことを示すエラーコードでストリームをリセットすれば、そのリクエストは再試行してよい。",
+          "サーバーはアプリケーション層に渡したストリームを未処理と示してはならず、一度通知した最終ストリームIDを後から大きくしてもならない。"
+        ],
+        "evidence": [
+          {
+            "quote": "エンドポイントは、ピアが既に別のコネクション上で未処理リクエストの再施行をしている可能性があるため、自身が送信した最終ストリームIDの値を大きくしてはいけません (MUST NOT)。",
+            "heading": "6.8. GOAWAY",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "GOAWAY フレームは処理されたであろう最も大きいストリーム番号を示します。したがって、より大きい番号を持つストリーム上のリクエストは、安全に再試行できることが保証されます。",
+            "heading": "8.1.4. HTTP/2 におけるリクエストの信頼性向上メカニズム",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "いかなる処理がおこなわれるより前にストリームが終了したことを示すために、REFUSED_STREAM エラーコードを RST_STREAM フレームに含めることができます。そのリセットされたストリームに送信されていたリクエストは安全に再試行できます。",
+            "heading": "8.1.4. HTTP/2 におけるリクエストの信頼性向上メカニズム",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "ストリーム上にあるフレームがアプリケーションレイヤーに渡された場合、そのストリームに対して REFUSED_STREAM を使用してはいけません (MUST NOT)。",
+            "heading": "8.1.4. HTTP/2 におけるリクエストの信頼性向上メカニズム",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "RFC 全文で非常に長く、多重化・ヘッダー圧縮・フロー制御・再試行・優先度・プッシュ・TLS 要件など中心が複数あるため、1回の問い作成の単位としては大きすぎる。",
+      "difficulties": "中心となる仕組みが多く、優先度やサーバープッシュ、セキュリティ節を問いから外す取捨選択に迷った。問いの文で対象を特定させつつ答えを含めない書き方の加減も難しかった。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 6019,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 33882,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 55319,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 117697,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 16,
+    "quotes_exact": 16,
+    "quotes_loose": 16,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

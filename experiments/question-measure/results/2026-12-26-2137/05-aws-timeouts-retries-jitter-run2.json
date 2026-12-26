@@ -1,0 +1,394 @@
+{
+  "id": "05",
+  "slug": "aws-timeouts-retries-jitter",
+  "run": 2,
+  "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+  "final_url": "https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter",
+  "title": "Timeouts, retries, and backoff with jitter | AWS Builder Center",
+  "content_chars": 14238,
+  "content_sha256": "8d7ead5c6f2b3a109a95127f81efa980dc907fb0cf5f56da9671aa9984602b34",
+  "started_at": "2026-12-26T21:38:20.6533606+09:00",
+  "elapsed_sec": 29.6332656,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiQMGn145qTdzNTzrfVaS",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 6796,
+    "output_tokens": 3517,
+    "thinking_tokens": 1380,
+    "usage": {
+      "input_tokens": 6796,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 3517,
+      "output_tokens_details": {
+        "thinking_tokens": 1380
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "リモート呼び出しのタイムアウト値を高すぎる値にした場合と、低すぎる値にした場合には、それぞれどんな問題が起きるか。",
+        "key_points": [
+          "高すぎると、待っている間クライアントがリソースを握り続けるため、タイムアウトを設ける意味が薄れる。",
+          "低すぎると、本来は成功するはずのリクエストまでリトライされ、バックエンドの負荷と遅延が増える。",
+          "低すぎると、バックエンドの遅延がわずかに増えただけで全リクエストがリトライに回り、全面停止につながりうる。"
+        ],
+        "evidence": [
+          {
+            "quote": "Setting a timeout too high reduces its usefulness, because resources are still consumed while the client waits for the timeout.",
+            "heading": "Timeouts",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Increased traffic on the backend and increased latency because too many requests are retried.",
+            "heading": "Timeouts",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Increased small backend latency leading to a complete outage, because all requests start being retried.",
+            "heading": "Timeouts",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "何層にも重なったサービス呼び出しで、各層がそれぞれ独立にリトライすると、最下層のデータベースが過負荷になったとき何が起きるか。また、逆に最上位の層だけでリトライする方式には、どんな欠点があるか。",
+        "key_points": [
+          "各層のリトライ回数が掛け算で効くため、最下層への負荷が指数的に膨らみ、回復の見込みがほぼなくなる。",
+          "最上位だけでリトライすると、下位で済んでいた処理までやり直すことになり、効率が落ちる。",
+          "そのため、安価な操作ではスタックの一か所だけでリトライするのがよいとされる。"
+        ],
+        "evidence": [
+          {
+            "quote": "If each layer retries independently, the load on the database will increase 243x, making it unlikely to ever recover.",
+            "heading": "Retries and backoff",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "This is because the retries at each layer multiply -- first three tries, then nine tries, and so on.",
+            "heading": "Retries and backoff",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "On the contrary, retrying at the highest layer of the stack may waste work from previous calls, which reduces efficiency.",
+            "heading": "Retries and backoff",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "In general, for low-cost control-plane and data-plane operations, our best practice is to retry at a single point in the stack.",
+            "heading": "Retries and backoff",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "エラー増加時のリトライによる負荷増大を抑える手段として、サーキットブレーカーとトークンバケットによるローカルなリトライ制限を比べると、それぞれ何が利点・欠点になるか。",
+        "key_points": [
+          "サーキットブレーカーは、モードの切り替わりを伴う振る舞いが入るため、テストが難しい。",
+          "サーキットブレーカーは、回復までの時間を大きく延ばすことがある。",
+          "トークンバケットなら、トークンが残る間は自由にリトライでき、尽きた後も一定レートでリトライを続けられる。"
+        ],
+        "evidence": [
+          {
+            "quote": "Unfortunately, circuit breakers introduce modal behavior into systems that can be difficult to test, and can introduce significant addition time to recovery.",
+            "heading": "Retries and backoff",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "This allows all calls to retry as long as there are tokens, and then retry at a fixed rate when the tokens are exhausted.",
+            "heading": "Retries and backoff",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "過負荷や競合が原因の障害では、バックオフでリトライ間隔を広げるだけでは期待ほど効かないことがある。それはなぜか、またジッターはそれをどう解決するか。",
+        "key_points": [
+          "失敗した呼び出し同士が相関しており、同じ時間だけ待つと同じ時刻にまとめてリトライされる。",
+          "まとめてリトライされることで、再び過負荷や競合を引き起こす。",
+          "ジッターは待ち時間にランダム性を加え、リトライを時間的にばらけさせる。"
+        ],
+        "evidence": [
+          {
+            "quote": "When failures are caused by overload or contention, backing off often doesn't help as much as it seems like it should.",
+            "heading": "Jitter",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "If all the failed calls back off to the same time, they cause contention or overload again when they are retried.",
+            "heading": "Jitter",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "Jitter adds some amount of randomness to the backoff to spread the retries around in time.",
+            "heading": "Jitter",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "定期ジョブなどのスケジュールされた処理にジッターを入れるとき、ホストごとに毎回ランダムに値を選ぶのではなく、同じホストでは常に同じ値になる方法を使うのはなぜか。",
+        "key_points": [
+          "同じホストで同じずれになるので、過負荷や競合状態が毎回同じパターンで再現される。",
+          "パターンとして現れることで、人間が根本原因を見つけやすくなる。",
+          "毎回ランダムだと、過負荷が不規則にしか起きず、トラブルシューティングが難しくなる。"
+        ],
+        "evidence": [
+          {
+            "quote": "This way, if there is a service being overloaded, or a race condition, it happens the same way in a pattern.",
+            "heading": "Jitter",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "We humans are good at identifying patterns, and we're more likely to determine the root cause.",
+            "heading": "Jitter",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Using a random method ensures that if a resource is being overwhelmed, it only happens - well, at random.",
+            "heading": "Jitter",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "This makes troubleshooting much more difficult.",
+            "heading": "Jitter",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "タイムアウト、リトライ、バックオフ、ジッターの4つが中心にある記事で、範囲としては適切だった。ただし中心が複数あるため、問いの数は5問になった。",
+      "difficulties": "ジッターの問いは、冒頭の概要節にも根拠になりうる文があった。問いの並び順が崩れないよう、根拠はJitter節の文に限った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 3494,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 8471,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 9215,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 11290,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 12449,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 5,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 16,
+    "quotes_exact": 16,
+    "quotes_loose": 16,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}
