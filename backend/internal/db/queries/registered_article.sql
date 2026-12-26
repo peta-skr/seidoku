@@ -3,6 +3,7 @@ SELECT
       a.id
     , a.title
     , a.source_url
+    , a.content
     , a.questions_generated_at
     , a.questions_failure_reason
 FROM

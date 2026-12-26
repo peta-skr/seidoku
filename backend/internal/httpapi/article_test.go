@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/peta-skr/seidoku/backend/internal/article"
+	"github.com/peta-skr/seidoku/backend/internal/question"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
 
@@ -166,6 +167,15 @@ var registerErrorTests = []struct {
 		wantMessage: apiErrTimeout.message,
 	},
 
+	// 問いを作る API に届かなかった。やり直せば通る可能性がある
+	{
+		name:        "問いを作る API が混んでいる",
+		err:         &question.GenerateError{Kind: question.GenerateUnavailable},
+		wantStatus:  http.StatusBadGateway,
+		wantCode:    "generation_unavailable",
+		wantMessage: apiErrGenerationUnavailable.message,
+	},
+
 	// 記事として取れなかった。やり直しても通らない
 	{
 		name:        "相手が 404 を返した",
@@ -211,6 +221,27 @@ var registerErrorTests = []struct {
 	},
 
 	// こちらの失敗
+	{
+		name:        "API のキーが違う",
+		err:         &question.GenerateError{Kind: question.GenerateRequestRejected},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
+	{
+		name:        "API の返事を読めない",
+		err:         &question.GenerateError{Kind: question.GenerateInvalidOutput},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
+	{
+		name:        "API の出力が上限で切れた",
+		err:         &question.GenerateError{Kind: question.GenerateTruncated},
+		wantStatus:  http.StatusInternalServerError,
+		wantCode:    "internal_error",
+		wantMessage: apiErrInternal.message,
+	},
 	{
 		name:        "知らないエラー",
 		err:         errors.New("DB が落ちた"),
