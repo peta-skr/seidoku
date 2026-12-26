@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/peta-skr/seidoku/backend/internal/answer"
 	"github.com/peta-skr/seidoku/backend/internal/article"
@@ -65,7 +66,11 @@ func run() error {
 	// 記事の入り口。部品を内側から順に作り、外側の部品に渡す。
 	// どれも起動時に1回だけ作り、リクエストのたびに同じものを使い回す
 	fetcher := article.NewFetcher()
-	service := article.NewService(pool, fetcher)
+	// API の認証は SDK に任せる。環境変数 ANTHROPIC_API_KEY があればそれを、なければ ant auth login のサインインを使う。
+	// どちらもなくても、サーバーは起動する。記事を登録したときに、問いの生成が失敗する
+	generator := question.NewClaudeGenerator(anthropic.NewClient())
+	maker := question.NewMaker(generator, pool)
+	service := article.NewService(pool, fetcher, maker)
 	reader := question.NewReader(pool)
 	h := httpapi.NewArticleHandler(service, reader)
 	mux.HandleFunc("POST /articles", h.Register)

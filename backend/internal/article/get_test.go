@@ -37,7 +37,7 @@ func TestServiceGet(t *testing.T) {
 	}
 
 	// Get は取得をしないので、fetcher は渡さない
-	svc := NewService(pool, nil)
+	svc := NewService(pool, nil, nil)
 
 	t.Run("まだ問いを作っていない記事", func(t *testing.T) {
 		got, err := svc.Get(ctx, registeredA.ID)
