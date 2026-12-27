@@ -11,7 +11,7 @@ seidoku の API サーバー（Go）。構成と道具を選んだ理由は [ADR
 | `internal/urlnorm/` | 同じ記事かを比べるために、URL を整える |
 | `internal/article/` | 記事の取得（ページを取り、本文を Markdown 風の文字列にする）と、登録、読み出し |
 | `internal/question/` | 問いの生成（Claude の API を呼んで、問いの候補を受け取る）、検証（引用を本文と照らす）、保存と、この3つをつなぐ流れ。保存した問い、要点、根拠の読み出し。プロンプトとスキーマも、ここにある |
-| `internal/answer/` | 利用者が読みながら書いた答えの記録 |
+| `internal/answer/` | 利用者が読みながら書いた答えの記録と、読み出し |
 | `internal/httpapi/` | HTTP の入り口（ハンドラ）。結果とエラーを、JSON の応答に直す |
 | `migrations/` | goose のマイグレーション（SQL）。sqlc もここをスキーマとして読む |
 | `internal/db/queries/` | sqlc に渡すクエリ（SQL） |
