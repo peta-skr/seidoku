@@ -53,3 +53,31 @@ function newUnreachableError(): ApiError {
     "サーバーにつながりませんでした。時間をおいて、もう一度試してください。",
   );
 }
+
+/** GET /articles/{id} が返す記事のうち、画面で使う分。questions は、読む順に並んでいる。 */
+export type Article = {
+  title: string;
+  source_url: string;
+  questions: { id: string; body: string }[];
+};
+
+/** id の記事と、その問いを取る。記事がないときは、code が article_not_found の ApiError を投げる。 */
+export async function getArticle(id: string): Promise<Article> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/articles/${id}`);
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const article = await res.json().catch(() => null);
+
+  if (res.ok && article) {
+    return article;
+  }
+  if (article?.error) {
+    throw new ApiError(article.error.code, article.error.message);
+  }
+  throw newUnreachableError();
+}
