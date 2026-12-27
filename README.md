@@ -9,7 +9,7 @@
 
 > **状態（2026年12月27日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。画面は、記事を登録するところまでできた。読みながら答える画面と、復習はこれから作る。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。画面からは、記事を登録し、読みながら答えを書き、要点を確かめて終えるところまでを操作できる。書きかけの答えの保存と、復習はこれから作る。
 
 ## 使う流れと、今できているところ
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
 | 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 実装済み。記事を登録すると、LLM を呼んで問いの候補を受け取り、根拠の引用を本文と照らして検証し、通った問いを保存する。2問に届かなければ、作れなかった理由を記事に残す。候補を受け取るところは[本物の API で測り](experiments/question-measure/README.md)、今のプロンプトでは、根拠の引用138件が、すべて本文と一字一句合った。登録から保存までを、本物の API で通して動かすのはこれから |
-| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 途中。API は実装済み。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す。画面はこれから |
+| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 途中。画面から、答えを書き、要点を確かめて終えるところまでできる。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す。書きかけの答えの保存と、読み終えた記事を開き直したときの表示はこれから |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
 フェーズ1で作るものと作らないものは [docs/phase1-scope.md](docs/phase1-scope.md) にある。
@@ -109,7 +109,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
-| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページと、API へ転送する設定 |
+| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページ、読みながら答えるページと、API へ転送する設定 |
 
 `cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 

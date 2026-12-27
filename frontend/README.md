@@ -8,8 +8,8 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 |---|---|
 | `src/app/layout.tsx` | どのページにも共通する外側（サービス名、幅、書体） |
 | `src/app/page.tsx`、`src/app/register-form.tsx` | 記事を登録するページ（`/`）と、その入力欄 |
-| `src/app/articles/[id]/` | 問いを見て、読みながら答えるページ（`/articles/{id}`）。今は、仮のデータ（`dummy-data.ts`）を出す |
-| `src/app/articles/[id]/answer-view.tsx` | 答えるページの全体。下の部品を並べる |
+| `src/app/articles/[id]/` | 問いを見て、読みながら答えるページ（`/articles/{id}`）。答えを書き、要点を確かめて終えるまでをする |
+| `src/app/articles/[id]/answer-view.tsx` | 答えるページの全体。答えの状態を持ち、API を呼び、下の部品を並べる |
 | `src/app/articles/[id]/` の `article-header.tsx`、`question-card.tsx`、`action-bar.tsx`、`page-message.tsx` | 見た目だけの部品。状態は持たず、渡された値だけで表示が決まる |
 | `src/lib/api.ts` | Go の API を呼ぶ関数 |
 | `src/app/globals.css` | 画面で使う色と書体の名前 |
