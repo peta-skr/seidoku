@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* 画面で使う色と書体。ここに書いた名前が、bg-accent や text-muted のようなクラスになる */
+@theme inline {
+  --font-sans: var(--font-murecho), "Hiragino Sans", "Noto Sans JP", sans-serif;
+
+  --color-ink: #14161f; /* 本文 */
+  --color-muted: #555b6e; /* 補足の文 */
+  --color-accent: #2138c9; /* ボタン、番号、リンク */
+  --color-marker: #ffe45c; /* 根拠に引く蛍光ペン */
+  --color-line: #d5d8e2; /* 区切りの線 */
+  --color-field: #858b9e; /* 入力欄の枠 */
+  --color-disabled: #e6e8ef; /* 押せないボタン */
+  --color-danger: #b3201a; /* エラーの文 */
+}

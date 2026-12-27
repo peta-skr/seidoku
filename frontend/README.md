@@ -1,0 +1,33 @@
+# frontend
+
+seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004](../docs/adr/0004-frontend.md) にある。
+
+## 置き場所
+
+| 場所 | 中身 |
+|---|---|
+| `src/app/layout.tsx` | どのページにも共通する外側（サービス名、幅、書体） |
+| `src/app/page.tsx` | 記事を登録するページ（`/`） |
+| `src/app/globals.css` | 画面で使う色と書体の名前 |
+| `next.config.ts` | `/api/...` を Go の API へ流す設定 |
+
+## 動かし方
+
+コマンドは `frontend/` で実行する。Node.js 22 以上が要る。API は [backend/README.md](../backend/README.md) のとおりに立てる。
+
+```sh
+# 道具を入れる
+npm ci
+
+# 開発用のサーバーを立てる。http://localhost:3000 で開く
+npm run dev
+
+# 画面から API に届くかを確かめる。ok と返る（API を先に立てておく）
+curl http://localhost:3000/api/healthz
+
+# 書き方の確認と、型の確認を含むビルド
+npm run lint
+npm run build
+```
+
+API を `http://localhost:8080` 以外に立てたときは、環境変数 `API_ORIGIN` で場所を渡す。`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
