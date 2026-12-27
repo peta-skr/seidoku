@@ -162,3 +162,32 @@ export async function finishArticle(
   }
   throw newUnreachableError();
 }
+
+/** GET /articles/{id}/answers が返す、読み終えたときの記録。 */
+export type AnswerRecord = {
+  /** 読み終えた日時。まだ読み終えていなければ null */
+  finished_at: string | null;
+  /** 書いた答え。まだ読み終えていなければ、空の一覧 */
+  answers: Answer[];
+};
+
+/** id の記事を読み終えたときの記録を取る。記事がないときは、code が article_not_found の ApiError を投げる。 */
+export async function getAnswers(id: string): Promise<AnswerRecord> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/articles/${id}/answers`);
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const record = await res.json().catch(() => null);
+
+  if (res.ok && record) {
+    return record;
+  }
+  if (record?.error) {
+    throw new ApiError(record.error.code, record.error.message);
+  }
+  throw newUnreachableError();
+}

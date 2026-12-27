@@ -9,11 +9,14 @@ import { useEffect, useState } from "react";
 import {
   ApiError,
   finishArticle,
+  getAnswers,
   getArticle,
   getKeyPoints,
+  type AnswerRecord,
   type Article,
   type ArticleKeyPoints,
 } from "@/lib/api";
+import { loadDraft, removeDraft, saveDraft } from "@/lib/draft";
 
 /** 問いを見て、読みながら答え、要点を確かめて終えるまでの画面。 */
 export function AnswerView() {
@@ -30,8 +33,26 @@ export function AnswerView() {
   useEffect(() => {
     async function load() {
       try {
-        const res = await getArticle(params.id);
-        setArticle(res);
+        // 両方がそろってから出す。読み終えた記事に、空の入力欄が一瞬出るのを防ぐため
+        const [article, record] = await Promise.all([
+          getArticle(params.id),
+          getAnswers(params.id),
+        ]);
+
+        const restored = restore(params.id, record);
+
+        // 要点は保存していないので、出す問いが1つでもあれば、取り直す
+        if (
+          restored.step !== "answering" ||
+          Object.values(restored.gaveUp).includes(true)
+        ) {
+          setKeyPoints(await getKeyPoints(params.id));
+        }
+
+        setAnswers(restored.answers);
+        setGaveUp(restored.gaveUp);
+        setStep(restored.step);
+        setArticle(article);
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         setErrorMessage(error.message);
@@ -41,12 +62,37 @@ export function AnswerView() {
     load();
   }, [params.id]);
 
+  // 答えが変わるたびに保存し、読み終えたら消す
+  useEffect(() => {
+    // 読み込む前に保存すると、前に書いた答えを空で上書きしてしまう
+    if (article === null) return;
+
+    if (step === "finished") {
+      removeDraft(params.id);
+      return;
+    }
+    saveDraft(params.id, { answers, gaveUp, revealed: step === "checking" });
+  }, [params.id, article, answers, gaveUp, step]);
+
   if (errorMessage !== "") {
     return <PageMessage>{errorMessage}</PageMessage>;
   }
 
   if (article === null) {
     return <PageMessage>読み込んでいます。</PageMessage>;
+  }
+
+  // 登録の画面からは移ってこない。URL をじかに開いたときだけ、ここに来る
+  if (article.questions.length === 0) {
+    return (
+      <main className="mx-auto w-full max-w-[860px] flex-1 px-6 pt-10 pb-6">
+        <ArticleHeader
+          title={article.title}
+          sourceUrl={article.source_url}
+          lead="この記事には、問いがありません。"
+        />
+      </main>
+    );
   }
 
   // 空白だけの答えは、埋まっていないとみなす。サーバーも、空白だけの答えを断る
@@ -119,7 +165,11 @@ export function AnswerView() {
   return (
     <>
       <main className="mx-auto w-full max-w-[860px] flex-1 px-6 pt-10 pb-6">
-        <ArticleHeader title={article.title} sourceUrl={article.source_url} />
+        <ArticleHeader
+          title={article.title}
+          sourceUrl={article.source_url}
+          lead="先に問いを読んでから、記事を開きます。読みながら、答えを書きます。"
+        />
         <ol>
           {article.questions.map((question, index) => (
             <QuestionCard
@@ -156,4 +206,37 @@ export function AnswerView() {
       />
     </>
   );
+}
+
+/**
+ * 画面を開いたときの、答えと段階を決める。
+ * 読み終えた記事なら、サーバーの記録から戻す。まだなら、ブラウザに保存した書きかけから戻す。どちらもなければ、空で始める。
+ */
+function restore(
+  articleId: string,
+  record: AnswerRecord,
+): {
+  answers: Record<string, string>;
+  gaveUp: Record<string, boolean>;
+  step: Step;
+} {
+  if (record.finished_at !== null) {
+    const answers: Record<string, string> = {};
+    const gaveUp: Record<string, boolean> = {};
+    for (const answer of record.answers) {
+      answers[answer.question_id] = answer.answer;
+      gaveUp[answer.question_id] = answer.gave_up;
+    }
+    return { answers, gaveUp, step: "finished" };
+  }
+
+  const draft = loadDraft(articleId);
+  if (draft === null) {
+    return { answers: {}, gaveUp: {}, step: "answering" };
+  }
+  return {
+    answers: draft.answers,
+    gaveUp: draft.gaveUp,
+    step: draft.revealed ? "checking" : "answering",
+  };
 }
