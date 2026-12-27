@@ -1,20 +1,21 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { ActionBar, Step } from "./action-bar";
+import { ActionBar, type Step } from "./action-bar";
 import { ArticleHeader } from "./article-header";
 import { PageMessage } from "./page-message";
 import { QuestionCard } from "./question-card";
 import { useEffect, useState } from "react";
 import {
   ApiError,
-  ArticleKeyPoints,
+  finishArticle,
   getArticle,
   getKeyPoints,
   type Article,
+  type ArticleKeyPoints,
 } from "@/lib/api";
 
-/** 問いを見て、読みながら答える画面。「終える」は、まだ動かない。 */
+/** 問いを見て、読みながら答え、要点を確かめて終えるまでの画面。 */
 export function AnswerView() {
   const params = useParams<{ id: string }>();
   const [article, setArticle] = useState<Article | null>(null);
@@ -86,6 +87,27 @@ export function AnswerView() {
     }
   }
 
+  async function handleFinish() {
+    if (article === null) return;
+
+    setBusy(true);
+    setActionError("");
+    try {
+      const list = article.questions.map((question) => ({
+        question_id: question.id,
+        answer: answers[question.id] ?? "",
+        gave_up: gaveUp[question.id] ?? false,
+      }));
+      await finishArticle(params.id, list);
+      setStep("finished");
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   let answeredCount = 0;
 
   for (const question of article.questions) {
@@ -130,7 +152,7 @@ export function AnswerView() {
         busy={busy}
         errorMessage={actionError}
         onReveal={handleReveal}
-        onFinish={() => {}}
+        onFinish={handleFinish}
       />
     </>
   );

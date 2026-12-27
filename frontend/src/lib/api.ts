@@ -120,3 +120,45 @@ export async function getKeyPoints(id: string): Promise<ArticleKeyPoints> {
   }
   throw newUnreachableError();
 }
+
+/** 問い1つに書いた答え。 */
+export type Answer = {
+  question_id: string;
+  /** 書いた答え。「要点を見て終える」を押した問いでは、空文字や、途中まで書いた文でもよい */
+  answer: string;
+  /** 「要点を見て終える」を押した問いか */
+  gave_up: boolean;
+};
+
+/**
+ * id の記事を読み終えたことと、書いた答えを記録する。answers には、記事の全部の問いの分を入れる。
+ * もう読み終えた記事では、何も変えずに成功する。
+ */
+export async function finishArticle(
+  id: string,
+  answers: Answer[],
+): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/articles/${id}/answers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    });
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // 成功したときの返事（204）には、本文がない
+  if (res.ok) {
+    return;
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const body = await res.json().catch(() => null);
+
+  if (body?.error) {
+    throw new ApiError(body.error.code, body.error.message);
+  }
+  throw newUnreachableError();
+}
