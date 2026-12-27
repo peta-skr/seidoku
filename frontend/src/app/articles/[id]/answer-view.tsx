@@ -1,19 +1,30 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { ActionBar } from "./action-bar";
+import { ActionBar, Step } from "./action-bar";
 import { ArticleHeader } from "./article-header";
 import { PageMessage } from "./page-message";
 import { QuestionCard } from "./question-card";
 import { useEffect, useState } from "react";
-import { ApiError, getArticle, type Article } from "@/lib/api";
+import {
+  ApiError,
+  ArticleKeyPoints,
+  getArticle,
+  getKeyPoints,
+  type Article,
+} from "@/lib/api";
 
-/** 問いを見て、読みながら答える画面。今は答えを書けるだけで、ボタンは動かない。 */
+/** 問いを見て、読みながら答える画面。「終える」は、まだ動かない。 */
 export function AnswerView() {
   const params = useParams<{ id: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [gaveUp, setGaveUp] = useState<Record<string, boolean>>({});
+  const [step, setStep] = useState<Step>("answering");
+  const [keyPoints, setKeyPoints] = useState<ArticleKeyPoints | null>(null);
+  const [actionError, setActionError] = useState<string>("");
+  const [busy, setBusy] = useState<boolean>(false);
 
   useEffect(() => {
     async function load() {
@@ -39,7 +50,40 @@ export function AnswerView() {
 
   // 空白だけの答えは、埋まっていないとみなす。サーバーも、空白だけの答えを断る
   function isFilled(questionId: string): boolean {
-    return (answers[questionId] ?? "").trim() !== "";
+    return (
+      (gaveUp[questionId] ?? false) || (answers[questionId] ?? "").trim() !== ""
+    );
+  }
+
+  async function handleReveal() {
+    setBusy(true);
+    setActionError("");
+    try {
+      const res = await getKeyPoints(params.id);
+      setKeyPoints(res);
+      setStep("checking");
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGiveUp(questionId: string) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const res = await getKeyPoints(params.id);
+      setKeyPoints(res);
+      // 待つあいだに別の問いでも押されることがあるので、最新の値をもとにする
+      setGaveUp((prev) => ({ ...prev, [questionId]: true }));
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   let answeredCount = 0;
@@ -62,25 +106,30 @@ export function AnswerView() {
               body={question.body}
               answer={answers[question.id] ?? ""}
               filled={isFilled(question.id)}
-              gaveUp={false}
-              locked={false}
-              keyPoints={null}
+              gaveUp={gaveUp[question.id] ?? false}
+              locked={step !== "answering"}
+              keyPoints={
+                step !== "answering" || gaveUp[question.id]
+                  ? (keyPoints?.questions.find((q) => q.id === question.id)
+                      ?.key_points ?? null)
+                  : null
+              }
               onAnswerChange={(text) => {
                 setAnswers({ ...answers, [question.id]: text });
               }}
-              onGiveUp={() => {}}
+              onGiveUp={() => handleGiveUp(question.id)}
             />
           ))}
         </ol>
       </main>
       <ActionBar
-        step="answering"
+        step={step}
         answeredCount={answeredCount}
         totalCount={article.questions.length}
         canReveal={answeredCount === article.questions.length}
-        busy={false}
-        errorMessage=""
-        onReveal={() => {}}
+        busy={busy}
+        errorMessage={actionError}
+        onReveal={handleReveal}
         onFinish={() => {}}
       />
     </>

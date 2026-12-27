@@ -81,3 +81,42 @@ export async function getArticle(id: string): Promise<Article> {
   }
   throw newUnreachableError();
 }
+
+/** 要点1つと、その根拠になった記事の文。 */
+export type KeyPoint = {
+  body: string;
+  /** heading は、文がある所の見出し。見出しがなければ空文字 */
+  evidence: { quote: string; heading: string }[];
+};
+
+/** 問い1つ分の要点。問いの文はないので、Article の questions と id で突き合わせる。 */
+export type QuestionKeyPoints = {
+  id: string;
+  key_points: KeyPoint[];
+};
+
+/** GET /articles/{id}/key-points が返す、記事の全部の問いの要点。 */
+export type ArticleKeyPoints = {
+  questions: QuestionKeyPoints[];
+};
+
+/** id の記事の、全部の問いの要点と根拠を取る。記事がないときは、code が article_not_found の ApiError を投げる。 */
+export async function getKeyPoints(id: string): Promise<ArticleKeyPoints> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/articles/${id}/key-points`);
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const keyPoints = await res.json().catch(() => null);
+
+  if (res.ok && keyPoints) {
+    return keyPoints;
+  }
+  if (keyPoints?.error) {
+    throw new ApiError(keyPoints.error.code, keyPoints.error.message);
+  }
+  throw newUnreachableError();
+}

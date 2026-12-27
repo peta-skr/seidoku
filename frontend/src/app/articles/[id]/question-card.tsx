@@ -1,9 +1,4 @@
-/** 要点1つと、その根拠になった記事の文。GET /articles/{id}/key-points の key_points の1つと同じ形。 */
-export type KeyPoint = {
-  body: string;
-  /** heading は、文がある所の見出し。見出しがなければ空文字 */
-  evidence: { quote: string; heading: string }[];
-};
+import { type KeyPoint } from "@/lib/api";
 
 type QuestionCardProps = {
   /** 何問目か。1から数える */
