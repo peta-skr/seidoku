@@ -7,7 +7,9 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 | 場所 | 中身 |
 |---|---|
 | `src/app/layout.tsx` | どのページにも共通する外側（サービス名、幅、書体） |
-| `src/app/page.tsx` | 記事を登録するページ（`/`） |
+| `src/app/page.tsx`、`src/app/register-form.tsx` | 記事を登録するページ（`/`）と、その入力欄 |
+| `src/app/articles/[id]/page.tsx` | 問いを見て、読みながら答えるページ（`/articles/{id}`）。中身はこれから |
+| `src/lib/api.ts` | Go の API を呼ぶ関数 |
 | `src/app/globals.css` | 画面で使う色と書体の名前 |
 | `next.config.ts` | `/api/...` を Go の API へ流す設定 |
 

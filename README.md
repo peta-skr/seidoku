@@ -9,7 +9,7 @@
 
 > **状態（2026年12月27日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。画面は、Next.js の骨組みまでできた。復習はこれから作る。画面の中身がまだないので、スクリーンショットはない。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。画面は、記事を登録するところまでできた。読みながら答える画面と、復習はこれから作る。
 
 ## 使う流れと、今できているところ
 
@@ -109,7 +109,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers` |
-| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、共通の外側と、API へ転送する設定まで |
+| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページと、API へ転送する設定 |
 
 `cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 
