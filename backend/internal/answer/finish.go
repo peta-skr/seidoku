@@ -1,4 +1,4 @@
-// Package answer は、利用者が読みながら書いた答えを記録する。
+// Package answer は、利用者が読みながら書いた答えを記録し、読み出す。
 //
 // 記事と問いは全員で共有するデータで、internal/article と internal/question が扱う。
 // 答えは人ごとのデータなので、パッケージを分けている。

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/peta-skr/seidoku/backend/internal/answer"
 )
@@ -14,6 +15,7 @@ import (
 // interface で受け取る理由は、ArticleService と同じ。
 type AnswerService interface {
 	Finish(ctx context.Context, userID, articleID string, answers []answer.Answer) error
+	Get(ctx context.Context, userID, articleID string) (answer.Record, error)
 }
 
 // AnswerHandler は、利用者が書いた答えについての入り口をまとめる。
@@ -35,6 +37,21 @@ type finishRequest struct {
 
 // answerRequest は、finishRequest の中の、問い1つの答え。
 type answerRequest struct {
+	QuestionID string `json:"question_id"`
+	Answer     string `json:"answer"`
+	GaveUp     bool   `json:"gave_up"`
+}
+
+// getAnswersResponse は、GET /articles/{id}/answers が成功したときに返す JSON。
+// まだ読み終えていない記事では、finished_at が null、answers が [] になる。
+type getAnswersResponse struct {
+	FinishedAt *time.Time       `json:"finished_at"`
+	Answers    []answerResponse `json:"answers"`
+}
+
+// answerResponse は、getAnswersResponse の中の、問い1つの答え。項目は answerRequest と同じ。
+// 問いの文は返さない。画面は、GET /articles/{id} で受け取った問いと、question_id で突き合わせる。
+type answerResponse struct {
 	QuestionID string `json:"question_id"`
 	Answer     string `json:"answer"`
 	GaveUp     bool   `json:"gave_up"`
@@ -82,6 +99,49 @@ func (h *AnswerHandler) Finish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Get は GET /articles/{id}/answers の入り口。利用者が、記事を読み終えたときに書いた答えを返す。
+// 画面は、読み終えた記事を開き直したときに、これを使って、入力欄の代わりに書いた答えを出す。
+//
+// まだ読み終えていない記事も、200 で返す。id の記事がないとき、id が UUID として読めないときは 404。
+func (h *AnswerHandler) Get(w http.ResponseWriter, r *http.Request) {
+	record, err := h.service.Get(r.Context(), currentUserID(r), r.PathValue("id"))
+	if err != nil {
+		if errors.Is(err, answer.ErrArticleNotFound) {
+			slog.InfoContext(r.Context(), "記事が見つからなかった", "error", err)
+			writeError(w, apiErrArticleNotFound)
+			return
+		}
+
+		slog.ErrorContext(r.Context(), "書いた答えを読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	res := newGetAnswersResponse(record)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
+
+// newGetAnswersResponse は、record を応答の形に詰め直す。
+func newGetAnswersResponse(record answer.Record) getAnswersResponse {
+	// make で作るので、答えが0個でも nil にならず、JSON では [] になる
+	answers := make([]answerResponse, 0, len(record.Answers))
+	for _, a := range record.Answers {
+		answers = append(answers, answerResponse{
+			QuestionID: a.QuestionID,
+			Answer:     a.Text,
+			GaveUp:     a.GaveUp,
+		})
+	}
+
+	return getAnswersResponse{
+		FinishedAt: record.FinishedAt,
+		Answers:    answers,
+	}
 }
 
 // newFinishError は、Finish が返したエラーを、利用者に返す応答に直す。

@@ -16,10 +16,11 @@ import (
 
 // サブテストの名前の先頭の番号は、Issue #29 のテストケースの一覧の番号。
 
-// fakeAnswerService は AnswerService の偽物。渡された値を覚えておき、決めておいたエラーを返す。
+// fakeAnswerService は AnswerService の偽物。渡された値を覚えておき、決めておいた記録やエラーを返す。
 type fakeAnswerService struct {
-	err        error // Finish が返すエラー
-	called     bool  // Finish が呼ばれたか
+	record     answer.Record // Get が返す記録
+	err        error         // Finish と Get が返すエラー
+	called     bool          // Finish が呼ばれたか
 	gotUser    string
 	gotArticle string
 	gotAnswers []answer.Answer
@@ -29,6 +30,11 @@ func (f *fakeAnswerService) Finish(ctx context.Context, userID, articleID string
 	f.called = true
 	f.gotUser, f.gotArticle, f.gotAnswers = userID, articleID, answers
 	return f.err
+}
+
+func (f *fakeAnswerService) Get(ctx context.Context, userID, articleID string) (answer.Record, error) {
+	f.gotUser, f.gotArticle = userID, articleID
+	return f.record, f.err
 }
 
 // serveFinish は、POST /articles/{id}/answers を、本番と同じパターンで登録した mux に通す。
