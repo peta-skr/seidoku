@@ -9,7 +9,7 @@ const steps = [
 /** 記事を登録するページ。 */
 export default function RegisterPage() {
   return (
-    <main className="mx-auto max-w-[860px] px-6 pt-12 pb-14">
+    <main className="mx-auto w-full max-w-[860px] px-6 pt-12 pb-14">
       <h1 className="text-[40px] leading-[1.35] font-extrabold">
         記事を登録する
       </h1>
