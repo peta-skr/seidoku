@@ -11,7 +11,7 @@ import (
 
 const (
 	// maxContentChars は、問いを作る本文の字数の上限。バイト数ではなく、文字の数。
-	// 仮の値。長い記事を測ってから決める
+	// 11.6万字の文書が、1回の呼び出しで通ることを測って決めた（ADR 0003）
 	maxContentChars = 100_000
 
 	// refusedFailureReason は、モデルが返事を断ったときに、記事に残す文

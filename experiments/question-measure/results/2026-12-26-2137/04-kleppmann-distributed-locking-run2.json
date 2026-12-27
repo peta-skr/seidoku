@@ -1,0 +1,437 @@
+{
+  "id": "04",
+  "slug": "kleppmann-distributed-locking",
+  "run": 2,
+  "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html",
+  "final_url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html",
+  "title": "How to do distributed locking",
+  "content_chars": 23510,
+  "content_sha256": "932ed0b498bd814d39ce3f30604b9532a719323a6ab2acc6e2ff26dbb686ef28",
+  "started_at": "2026-12-26T21:38:33.089703+09:00",
+  "elapsed_sec": 43.6653409,
+  "sent": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiQMHiawjw128SanANNP3",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 10278,
+    "output_tokens": 5465,
+    "thinking_tokens": 2670,
+    "usage": {
+      "input_tokens": 10278,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 5465,
+      "output_tokens_details": {
+        "thinking_tokens": 2670
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "分散ロックを「効率のため」に使う場合と「正しさのため」に使う場合とで、単一のRedisインスタンスによるロックと、Redlockのような複数ノード・多数決方式のロックの評価はどう変わるか。その理由も説明せよ。",
+        "key_points": [
+          "ロックが失敗したときの被害は、効率目的なら重複作業による小さなコスト増で済むが、正しさ目的ならデータ破損のような深刻な問題になる。",
+          "効率目的なら、単一インスタンスがたまにロックを失っても許容できるため、5台構成と多数決のコストや複雑さを払う意味がない。",
+          "単一インスタンスなら、ロックが近似的で重要でない用途向けだと誰が見ても明らかになるという利点もある。"
+        ],
+        "evidence": [
+          {
+            "quote": "If the lock fails and two nodes end up doing the same piece of work, the result is a minor increase in cost (you end up paying 5 cents more to AWS than you otherwise would have) or a minor inconvenience (e.g. a user ends up getting the same email notification twice).",
+            "heading": "What are you using that lock for?",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "If the lock fails and two nodes concurrently work on the same piece of data, the result is a corrupted file, data loss, permanent inconsistency, the wrong dose of a drug administered to a patient, or some other serious problem.",
+            "heading": "What are you using that lock for?",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "I will argue that if you are using locks merely for efficiency purposes, it is unnecessary to incur the cost and complexity of Redlock, running 5 Redis servers and checking for a majority to acquire your lock.",
+            "heading": "What are you using that lock for?",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "But if you’re only using the locks as an efficiency optimization, and the crashes don’t happen too often, that’s no big deal.",
+            "heading": "What are you using that lock for?",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "At least if you’re relying on a single Redis instance, it is clear to everyone who looks at the system that the locks are approximate, and only to be used for non-critical purposes.",
+            "heading": "What are you using that lock for?",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "タイムアウト付き（リース型）の分散ロックを取得してから共有ストレージへ書き込むクライアントは、ロックサービス自体が完璧でも安全とは言えない。なぜか。書き込み直前にロックの期限を確認しても解決しない理由も含めて説明せよ。",
+        "key_points": [
+          "クライアントがGCなどで長時間止まると、リースが切れたことに気づかないまま書き込みを行いうる。",
+          "書き込み要求がネットワーク上で遅れ、リース失効後にストレージへ届くこともある。",
+          "停止は期限確認と書き込みの間にも起こりうるので、直前の確認では防げない。"
+        ],
+        "evidence": [
+          {
+            "quote": "However, if the GC pause lasts longer than the lease expiry period, and the client doesn’t realise that it has expired, it may go ahead and make some unsafe change.",
+            "heading": "Protecting a resource with a lock",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "This means that an application process may send a write request, and it may reach the storage server a minute later when the lease has already expired.",
+            "heading": "Protecting a resource with a lock",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Remember that GC can pause a running thread at any point, including the point that is maximally inconvenient for you (between the last check and the write operation).",
+            "heading": "Protecting a resource with a lock",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "分散ロックにおけるフェンシングトークンは、リースが切れた古い保持者による書き込みをどのように防ぐのか。また、その仕組みが成り立つために、ロックサービス側とストレージ側にそれぞれ何が求められるか。",
+        "key_points": [
+          "書き込みに番号を添え、ストレージはより大きい番号を処理済みなら小さい番号の書き込みを拒否する。",
+          "ストレージ側が番号を能動的に検査し、番号が逆行した書き込みを弾く必要がある。",
+          "ロックサービスは、取得のたびに厳密に単調増加する番号を発行できる必要がある。"
+        ],
+        "evidence": [
+          {
+            "quote": "However, the storage server remembers that it has already processed a write with a higher token number (34), and so it rejects the request with token 33.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Note this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "And provided that the lock service generates strictly monotonically increasing tokens, this makes the lock safe.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Redlockにフェンシングトークンの生成機能を後から加えるのが難しいのはなぜか。",
+        "key_points": [
+          "ロック値として使うランダムな一意値には、必要な単調増加性がない。",
+          "カウンタを1ノードに置くとそのノードの故障に弱く、複数ノードに置くと値がずれてしまう。",
+          "結局、トークン生成のためだけに合意アルゴリズムが必要になりそうである。"
+        ],
+        "evidence": [
+          {
+            "quote": "The unique random value it uses does not provide the required monotonicity.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Simply keeping a counter on one Redis node would not be sufficient, because that node may fail.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Keeping counters on several nodes would mean they would go out of sync.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "It’s likely that you would need a consensus algorithm just to generate the fencing tokens.",
+            "heading": "Making the lock safe with fencing",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "プロセスの停止、ネットワーク遅延、時計の跳躍といったタイミングの乱れが起きたとき、非同期モデル向けに設計された合意アルゴリズム（Paxos、Raftなど）とRedlockでは、受ける影響がどう違うか。",
+        "key_points": [
+          "非同期モデルのアルゴリズムは安全性をタイミングに依存させないため、乱れがあっても性能や進行が悪化するだけで誤った判断はしない。",
+          "Redlockは、遅延・停止・時計のずれがロックのTTLより十分小さいことを安全性の前提にしている。",
+          "そのため前提が崩れると、2つのクライアントが同時にロックを保持していると信じる状態が起こりうる。"
+        ],
+        "evidence": [
+          {
+            "quote": "Only liveness properties depend on timeouts or some other failure detector.",
+            "heading": "Using time to solve consensus",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "In plain English, this means that even if the timings in the system are all over the place (processes pausing, networks delaying, clocks jumping forwards and backwards), the performance of an algorithm might go to hell, but the algorithm will never make an incorrect decision.",
+            "heading": "Using time to solve consensus",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Redlock assumes that delays, pauses and drift are all small relative to the time-to-live of a lock; if the timing issues become as large as the time-to-live, the algorithm fails.",
+            "heading": "The synchrony assumptions of Redlock",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "As soon as those timing assumptions are broken, Redlock may violate its safety properties, e.g. granting a lease to one client before another has expired.",
+            "heading": "The synchrony assumptions of Redlock",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "self_report": {
+      "unit_fit": "Redlock批判という1つの主張に、ロックの用途の区別、フェンシング、タイミング前提という複数の論点がまとまっており、問いを作る範囲として適切だった。",
+      "difficulties": "フェンシングの仕組みと、Redlockでフェンシングを実現しにくい理由を1問にまとめるか、2問に分けるかで迷った。また、Redlockが壊れる具体的な手順を示した箇条書きは文が短く、根拠として引用しにくかった。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2270,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 6212,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 9296,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10489,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 13084,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 5,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 19,
+    "quotes_exact": 19,
+    "quotes_loose": 19,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}
