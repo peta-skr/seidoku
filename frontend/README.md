@@ -13,7 +13,7 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 
 ## 動かし方
 
-コマンドは `frontend/` で実行する。Node.js 22 以上が要る。API は [backend/README.md](../backend/README.md) のとおりに立てる。
+コマンドは `frontend/` で実行する。Node.js 24 以上が要る。API は [backend/README.md](../backend/README.md) のとおりに立てる。
 
 ```sh
 # 道具を入れる
