@@ -1,14 +1,15 @@
 # seidoku
 
 [![backend](https://github.com/peta-skr/seidoku/actions/workflows/backend.yml/badge.svg)](https://github.com/peta-skr/seidoku/actions/workflows/backend.yml)
+[![frontend](https://github.com/peta-skr/seidoku/actions/workflows/frontend.yml/badge.svg)](https://github.com/peta-skr/seidoku/actions/workflows/frontend.yml)
 
 技術記事を読んでも、しばらくすると内容を思い出せない。この自分の困りごとを解くために作っている、個人開発の Web サービス。
 
 記事の URL を登録すると、その記事の仕組みや理由を問う「問い」が LLM で作られる。同じ問いを、読む前（問いだけを見る）、読みながら（答えを探して書き込む）、翌日以降（本文を閉じて思い出す）の三段階で使い、翌日以降は間隔反復のアルゴリズム（FSRS）で出題日を決める。
 
-> **状態（2026年12月26日時点）：開発中**
+> **状態（2026年12月27日時点）：開発中**
 >
-> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。復習と画面はこれから作る。画面がまだないので、スクリーンショットはない。
+> 設計を終え、フェーズ1（URL の登録から翌日以降の復習までを、ローカルで通す最小の版）のバックエンドを実装している。URL を送ると、記事を登録し、LLM で問いを作って保存する API と、問いを読み、読みながら書いた答えを記録する API を、テスト付きで書いた。画面は、Next.js の骨組みまでできた。復習はこれから作る。画面の中身がまだないので、スクリーンショットはない。
 
 ## 使う流れと、今できているところ
 
@@ -77,6 +78,13 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 
 → [ADR 0003：問いの生成での LLM の呼び出し方](docs/adr/0003-question-generation-llm.md)、[本物の API で測った記録](experiments/question-measure/README.md)
 
+### 画面からの長い要求が、途中で切れないようにした
+
+- ブラウザは `/api/...` だけを呼び、Next.js が Go の API へ転送する。画面と API が同じ場所に見えるので、CORS の設定が要らない
+- 問いの生成には1分近くかかるのに、転送の時間切れは既定で30秒だった。返事に35秒かかる偽の API で確かめてから、Go の側の時間切れより長い180秒に延ばした
+
+→ [ADR 0004：画面と API のつなぎ方と、画面の道具](docs/adr/0004-frontend.md)
+
 サービス全体の企画（記事の選別、通知、インフラの費用、著作権への配慮）は [企画メモ](portfolio-plan.md) にある。
 
 <!-- ここに「AI の使い方」の節を書く（あとで自分で書く） -->
@@ -101,8 +109,9 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers` |
+| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、共通の外側と、API へ転送する設定まで |
 
-`cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。
+`cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 
 ## 技術スタック
 
@@ -111,7 +120,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | バックエンド | Go、標準の `net/http`、Claude の API（anthropic-sdk-go） | go-fsrs（FSRS-6） |
 | データベース | PostgreSQL 16、pgx、sqlc、goose | |
 | 本文の抽出 | go-readability、html-to-markdown | |
-| フロントエンド | | Next.js |
+| フロントエンド | Next.js、TypeScript、Tailwind CSS | |
 | 開発と CI | Docker Compose、GitHub Actions | |
 | 公開（フェーズ2以降） | | GitHub OAuth でのログイン。インフラは、AWS Lambda とスケールゼロの PostgreSQL（Neon または Supabase）が候補 |
 
@@ -146,7 +155,7 @@ curl -X POST http://localhost:8080/articles -H "Content-Type: application/json" 
 curl http://localhost:8080/articles/<id>
 ```
 
-マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) にある。
+マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) に、画面の動かし方は [frontend/README.md](frontend/README.md) にある。
 
 ## リポジトリの構成
 
@@ -162,10 +171,9 @@ curl http://localhost:8080/articles/<id>
 │   ├── question-trial/ 実際の資料7本で問いの生成を試した記録
 │   └── question-measure/ 本物の API で問いの生成を測った記録
 ├── backend/            API サーバー（Go）
+├── frontend/           画面（Next.js）
 └── compose.yaml        ローカルで動かす PostgreSQL
 ```
-
-フロントエンド（`frontend/`、Next.js）は、画面を作るときに足す。
 
 ## これから
 
