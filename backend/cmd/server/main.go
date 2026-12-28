@@ -73,14 +73,11 @@ func run() error {
 	service := article.NewService(pool, fetcher, maker)
 	reader := question.NewReader(pool)
 	h := httpapi.NewArticleHandler(service, reader)
-	mux.HandleFunc("POST /articles", h.Register)
-	mux.HandleFunc("GET /articles/{id}", h.Get)
-	mux.HandleFunc("GET /articles/{id}/key-points", h.KeyPoints)
 
 	// 読みながら書いた答えの入り口
 	answerHandler := httpapi.NewAnswerHandler(answer.NewService(pool))
-	mux.HandleFunc("POST /articles/{id}/answers", answerHandler.Finish)
-	mux.HandleFunc("GET /articles/{id}/answers", answerHandler.Get)
+
+	httpapi.RegisterRoutes(mux, h, answerHandler, writesOpen())
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{
@@ -108,4 +105,10 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// writesOpen は、書き込む入り口（記事の登録と、答えの記録）を開けるかを、環境変数 WRITES_OPEN から決める。
+// 開けるのは、値が true のときだけ。設定を忘れても、打ち間違えても、閉じる側に倒れるようにするため。
+func writesOpen() bool {
+	return os.Getenv("WRITES_OPEN") == "true"
 }

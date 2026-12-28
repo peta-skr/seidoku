@@ -39,8 +39,10 @@ go tool sqlc generate
 go test ./...
 
 # サーバーを起動する
-DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
+WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
 ```
+
+書き込む入り口（記事の登録と、答えの記録）は、`WRITES_OPEN=true` を付けたときだけ開く。付けないと 403 を返す。公開するサーバーで設定を忘れても、閉じたままになるようにするため。
 
 記事を登録すると、本物の Claude の API を呼んで問いを作る。クレジットを使う。認証は、下の「問いの生成を測る」と同じ。キーもサインインもなくても、サーバーは起動する。
 
