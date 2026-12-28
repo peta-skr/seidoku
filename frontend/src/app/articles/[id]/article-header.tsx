@@ -3,16 +3,16 @@ type ArticleHeaderProps = {
   title: string;
   /** 元の記事を開くための URL */
   sourceUrl: string;
+  /** 題の下に出す文 */
+  lead: string;
 };
 
 /** 記事の題と、元の記事へのリンク。本文は画面に出さないので、利用者はこのリンクから読む。 */
-export function ArticleHeader({ title, sourceUrl }: ArticleHeaderProps) {
+export function ArticleHeader({ title, sourceUrl, lead }: ArticleHeaderProps) {
   return (
     <div className="pb-11 wrap-anywhere">
       <h1 className="text-[32px] leading-[1.45] font-extrabold">{title}</h1>
-      <p className="mt-3 text-muted">
-        先に問いを読んでから、記事を開きます。読みながら、答えを書きます。
-      </p>
+      <p className="mt-3 text-muted">{lead}</p>
       {/* 別のタブで開く。この画面を残したまま、記事と並べて読めるようにするため */}
       <a
         href={sourceUrl}
