@@ -16,6 +16,7 @@ func RegisterRoutes(mux *http.ServeMux, articleHandler *ArticleHandler, answerHa
 		finish = rejectWrite
 	}
 	mux.HandleFunc("POST /articles", register)
+	mux.HandleFunc("GET /articles", articleHandler.List)
 	mux.HandleFunc("GET /articles/{id}", articleHandler.Get)
 	mux.HandleFunc("GET /articles/{id}/key-points", articleHandler.KeyPoints)
 

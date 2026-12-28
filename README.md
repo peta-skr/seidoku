@@ -33,7 +33,7 @@ Go の公式ブログの記事 [Go Concurrency Patterns: Context](https://go.dev
 |---|---|---|
 | 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
 | 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 実装済み。記事を登録すると、LLM を呼んで問いの候補を受け取り、根拠の引用を本文と照らして検証し、通った問いを保存する。2問に届かなければ、作れなかった理由を記事に残す。候補を受け取るところは[本物の API で測り](experiments/question-measure/README.md)、今のプロンプトでは、根拠の引用138件が、すべて本文と一字一句合った。登録から保存までも、画面から本物の API で通して動かした |
-| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 実装済み。画面から、答えを書き、要点を確かめて終えるところまでできる。書きかけの答えはブラウザに保存し、読み込み直しても続きから書ける。読み終えた記事を開き直すと、書いた答えと要点が出る。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す |
+| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 実装済み。画面から、答えを書き、要点を確かめて終えるところまでできる。書きかけの答えはブラウザに保存し、読み込み直しても続きから書ける。読み終えた記事を開き直すと、書いた答えと要点が出る。`GET /articles` が、問いがある記事の一覧を、新しく登録した順に返す（画面は、まだない）。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
 フェーズ1で作るものと作らないものは [docs/phase1-scope.md](docs/phase1-scope.md) にある。
@@ -113,7 +113,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/internal/article/fetch.go`](backend/internal/article/fetch.go) | ページを取得して、記事の題と本文を取り出す。時間（10秒）とサイズ（5MB）に上限を置き、失敗は理由の種類（404、時間切れ、HTML でない、など）で返す。サーバーの内側の宛先（ループバックやプライベートアドレス）には、つながない |
 | [`backend/internal/article/markdown.go`](backend/internal/article/markdown.go) | 本文の HTML を、問いの生成に渡す Markdown 風の文字列にする。根拠の引用を本文と照合するので、本文にない文字（エスケープの `\` など）を足さない |
 | [`backend/internal/article/register.go`](backend/internal/article/register.go) | 記事と入力された URL の2行を、1つのトランザクションで登録する |
-| [`backend/internal/article/service.go`](backend/internal/article/service.go) | URL から記事を登録する流れ。登録済みかを探し、なければ取得して登録する。まだ問いを作っていない記事なら、問いも作る。同じ URL がほぼ同時に来ても、記事は1つになる |
+| [`backend/internal/article/service.go`](backend/internal/article/service.go) | URL から記事を登録する流れ。登録済みかを探し、なければ取得して登録する。まだ問いを作っていない記事なら、問いも作る。同じ URL がほぼ同時に来ても、記事は1つになる。登録した記事の一覧と、1本ずつの読み出しも、ここにある |
 | [`backend/internal/httpapi`](backend/internal/httpapi/article.go) | HTTP の入り口。失敗は、種類ごとに決めたステータス、`code`、利用者に見せる文で返す |
 | [`backend/internal/question/claude.go`](backend/internal/question/claude.go) | Claude の API を呼んで、問いの候補を受け取る。[プロンプト](backend/internal/question/prompt.md)と[スキーマ](backend/internal/question/schema.json)はファイルに置き、ビルドのときに取り込む。失敗は、記事に理由を残すかどうかを決められるように、種類で返す |
 | [`backend/internal/question/verify.go`](backend/internal/question/verify.go) | 問いの候補を検証する。形の決まりから外れた問いと、根拠の引用が本文に一字一句同じ形でない問いを捨て、残りを本文の順に並べる。2問に届かなければ、作れなかった理由を返す |
@@ -124,7 +124,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/cmd/measure`](backend/cmd/measure/main.go) | 本番と同じコードで、本物の API を呼んで、引用が本文と合う割合と時間を測るコマンド |
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
-| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
+| [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
 | [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページ、読みながら答えるページと、API へ転送する設定 |
 
 `cmd/measure` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。

@@ -20,6 +20,7 @@ import (
 type ArticleService interface {
 	RegisterByURL(ctx context.Context, rawURL string) (article.Article, error)
 	Get(ctx context.Context, id string) (article.Article, error)
+	List(ctx context.Context) ([]article.ListItem, error)
 }
 
 // QuestionService は、ArticleHandler が使う問いの処理。本物は *question.Reader。
@@ -77,6 +78,21 @@ type getResponse struct {
 type questionResponse struct {
 	ID   string `json:"id"`
 	Body string `json:"body"`
+}
+
+// listResponse は、GET /articles が成功したときに返す JSON。
+// 出せる記事が1つもないとき、articles は null ではなく [] になる。
+type listResponse struct {
+	Articles []listItemResponse `json:"articles"`
+}
+
+// listItemResponse は、listResponse の中の記事1つ。
+// 登録した日時は返さない。articles の並びが、新しく登録した順を表す。
+type listItemResponse struct {
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	SourceURL     string `json:"source_url"`
+	QuestionCount int    `json:"question_count"`
 }
 
 // keyPointsResponse は、GET /articles/{id}/key-points が成功したときに返す JSON。
@@ -224,6 +240,42 @@ func failureReasonOrNil(a article.Article) *string {
 		return nil
 	}
 	return &a.QuestionsFailureReason
+}
+
+// List は GET /articles の入り口。問いがある記事の一覧を、新しく登録した順に返す。
+//
+// 出せる記事が1つもないときも、200 で空の一覧を返す。記事がないのは、失敗ではないため。
+func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
+	items, err := h.service.List(r.Context())
+	if err != nil {
+		// 空の一覧を返さない。記事がないのか、壊れているのかを、見分けられなくなるため
+		slog.ErrorContext(r.Context(), "記事の一覧を読めなかった", "error", err)
+		writeError(w, apiErrInternal)
+		return
+	}
+
+	res := newListResponse(items)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
+
+// newListResponse は、items を応答の形に詰め直す。
+func newListResponse(items []article.ListItem) listResponse {
+
+	// make で作るので、記事が0個でも nil にならず、JSON では [] になる
+	as := make([]listItemResponse, 0, len(items))
+	for _, item := range items {
+		as = append(as, listItemResponse{
+			ID:            item.ID,
+			Title:         item.Title,
+			SourceURL:     item.SourceURL,
+			QuestionCount: item.QuestionCount,
+		})
+	}
+
+	return listResponse{Articles: as}
 }
 
 // Get は GET /articles/{id} の入り口。id の記事と、その問いの一覧を返す。
