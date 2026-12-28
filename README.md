@@ -33,7 +33,7 @@ Go の公式ブログの記事 [Go Concurrency Patterns: Context](https://go.dev
 |---|---|---|
 | 1 | 記事の URL を入れると、本文とタイトルが保存される | 実装済み。`POST /articles` に URL を送ると、ページを取得し、本文を Markdown 風の文字列にして、DB に登録する。同じ記事は、二度登録しない |
 | 2 | 保存した記事から、問いと模範解答の要点を作る。本文に根拠がある問いだけを残す | 実装済み。記事を登録すると、LLM を呼んで問いの候補を受け取り、根拠の引用を本文と照らして検証し、通った問いを保存する。2問に届かなければ、作れなかった理由を記事に残す。候補を受け取るところは[本物の API で測り](experiments/question-measure/README.md)、今のプロンプトでは、根拠の引用138件が、すべて本文と一字一句合った。登録から保存までも、画面から本物の API で通して動かした |
-| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 実装済み。画面から、答えを書き、要点を確かめて終えるところまでできる。書きかけの答えはブラウザに保存し、読み込み直しても続きから書ける。読み終えた記事を開き直すと、書いた答えと要点が出る。`GET /articles` が、問いがある記事の一覧を、新しく登録した順に返す（画面は、まだない）。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す |
+| 3 | 読む前に問いだけを見て、読みながら答えを書き込む | 実装済み。画面から、答えを書き、要点を確かめて終えるところまでできる。書きかけの答えはブラウザに保存し、読み込み直しても続きから書ける。読み終えた記事を開き直すと、書いた答えと要点が出る。`GET /articles` が、問いがある記事の一覧を、新しく登録した順に返す。トップページに、この一覧が出る。`GET /articles/{id}` が記事と問いを返し、`GET /articles/{id}/key-points` が要点と根拠を返す。`POST /articles/{id}/answers` が、全部の問いの答えと、読み終えたことを記録し、`GET /articles/{id}/answers` が、書いた答えを返す |
 | 4 | 翌日以降、「今日の復習」で同じ問いに答える。言えた要点の数から、次の出題日が決まる | これから。方式と設定は [ADR 0001](docs/adr/0001-scheduling.md) で決めた |
 
 フェーズ1で作るものと作らないものは [docs/phase1-scope.md](docs/phase1-scope.md) にある。
@@ -125,7 +125,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
-| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページ、読みながら答えるページと、API へ転送する設定 |
+| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録して、登録した記事を選ぶトップページ、読みながら答えるページと、API へ転送する設定。デモとして動かすと、トップページは記事を選ぶだけになる |
 
 `cmd/measure` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 
