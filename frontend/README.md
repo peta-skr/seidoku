@@ -7,7 +7,9 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 | 場所 | 中身 |
 |---|---|
 | `src/app/layout.tsx` | どのページにも共通する外側（サービス名、幅、書体） |
-| `src/app/page.tsx`、`src/app/register-form.tsx`、`src/app/article-list.tsx` | トップページ（`/`）と、記事を登録する入力欄、登録した記事の一覧 |
+| `src/app/page.tsx`、`src/app/article-list.tsx` | 登録した記事から、読む記事を選ぶトップページ（`/`）と、その一覧 |
+| `src/app/register/` | 記事を登録するページ（`/register`）と、その入力欄 |
+| `src/app/flow-steps.tsx` | 記事を開いてから終えるまでの流れ。上の2つのページの下に出す |
 | `src/app/articles/[id]/` | 問いを見て、読みながら答えるページ（`/articles/{id}`）。答えを書き、要点を確かめて終えるまでをする |
 | `src/app/articles/[id]/answer-view.tsx` | 答えるページの全体。答えの状態を持ち、API を呼び、下の部品を並べる |
 | `src/app/articles/[id]/` の `article-header.tsx`、`question-card.tsx`、`action-bar.tsx`、`page-message.tsx` | 見た目だけの部品。状態は持たず、渡された値だけで表示が決まる |
@@ -38,4 +40,4 @@ npm run build
 
 API を `http://localhost:8080` 以外に立てたときは、環境変数 `API_ORIGIN` で場所を渡す。`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
 
-ほかの人に触ってもらうデモとして動かすときは、環境変数 `NEXT_PUBLIC_DEMO=true` を渡す。トップページから登録の入力欄がなくなり、記事の一覧だけになる。`true` 以外の値と、設定がないときは、デモにならない。これも、`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
+ほかの人に触ってもらうデモとして動かすときは、環境変数 `NEXT_PUBLIC_DEMO=true` を渡す。トップページから登録のボタンがなくなり、登録のページも開けなくなる。`true` 以外の値と、設定がないときは、デモにならない。これも、`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
