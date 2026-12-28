@@ -155,6 +155,9 @@ var (
 
 	// こちらの失敗（500）
 	apiErrInternal = apiError{http.StatusInternalServerError, "internal_error", "サーバーで問題が起きました。時間をおいて、もう一度試してください。"}
+
+	// 書き込みを閉じている（403）
+	apiErrWritesClosed = apiError{http.StatusForbidden, "writes_closed", "このサーバーでは、記事の登録と答えの記録を受け付けていません。"}
 )
 
 // requestBodyLimitByte は、リクエストの本文の上限（1MB）。URL が1つ入るだけなので、これで足りる。

@@ -111,7 +111,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
 | [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、記事を登録するページ、読みながら答えるページと、API へ転送する設定 |
 
-`cmd/` の下の2つを除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
+`cmd/measure` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 
 ## 技術スタック
 
@@ -140,8 +140,8 @@ go tool goose -dir migrations postgres "postgres://seidoku:seidoku@localhost:543
 # テスト
 go test ./...
 
-# サーバーを起動する
-DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
+# サーバーを起動する。WRITES_OPEN=true を付けないと、記事の登録と答えの記録を受け付けない
+WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
 
 # 別の端末で確かめる。ok と返る
 curl http://localhost:8080/healthz
