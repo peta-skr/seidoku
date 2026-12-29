@@ -192,6 +192,7 @@ npm run dev
 ├── docs/
 │   ├── phase1-scope.md フェーズ1で作るもの、作らないもの
 │   ├── data-model.md   フェーズ1のデータモデル
+│   ├── deploy.md       触れるデモを公開する手順
 │   ├── images/         README に載せる画面の画像
 │   └── adr/            方式や道具を決めた記録
 ├── experiments/
