@@ -50,7 +50,7 @@ func TestRegisterRoutesClosed(t *testing.T) {
 		}
 	})
 
-	// 3〜5 は、送る先が違うだけなので、まとめて回す
+	// 読む入り口は、送る先が違うだけなので、まとめて回す
 	reads := []struct {
 		name string
 		path string
@@ -58,6 +58,8 @@ func TestRegisterRoutesClosed(t *testing.T) {
 		{"3 記事と問いは、今までどおり見られる", "/articles/" + getTestArticleID},
 		{"4 要点は、今までどおり見られる", "/articles/" + getTestArticleID + "/key-points"},
 		{"5 読み終えた記録を見る入り口も、今までどおり動く", "/articles/" + getTestArticleID + "/answers"},
+		// これだけは、あとから足した入り口なので、Issue #58 の12月29日のコメントの一覧の番号
+		{"12月29日の6 記事の一覧は、見られる", "/articles"},
 	}
 	for _, tt := range reads {
 		t.Run(tt.name, func(t *testing.T) {

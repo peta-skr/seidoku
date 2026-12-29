@@ -145,3 +145,36 @@ func (s *Service) Get(ctx context.Context, id string) (Article, error) {
 
 	return newArticle(found.ID, found.Title, found.SourceUrl, found.QuestionsGeneratedAt, found.QuestionsFailureReason), nil
 }
+
+// ListItem は、記事の一覧に出す記事1つ。題と、どこの記事か、どのくらいの量かが、開く前に分かる分だけを持つ。
+type ListItem struct {
+	ID    string
+	Title string
+	// SourceURL は、元の記事を開くための URL。Article の SourceURL と同じ値
+	SourceURL string
+	// QuestionCount は、記事の問いの数。一覧に出るのは問いがある記事だけなので、1以上になる
+	QuestionCount int
+}
+
+// List は、問いがある記事を、新しく登録した順に返す。
+// 問いがない記事（まだ作っていない、作れなかった）は、開いても答えられないので、返さない。
+//
+// 返す記事が1つもないときは、空の配列を返す。nil にはしない。JSON にしたときに、null ではなく [] になるようにするため。
+func (s *Service) List(ctx context.Context) ([]ListItem, error) {
+	rows, err := db.New(s.pool).ListArticlesWithQuestions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list articles: %w", err)
+	}
+
+	items := make([]ListItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, ListItem{
+			ID:            row.ID.String(),
+			Title:         row.Title,
+			SourceURL:     row.SourceUrl,
+			QuestionCount: int(row.QuestionCount),
+		})
+	}
+
+	return items, nil
+}
