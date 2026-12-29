@@ -54,6 +54,36 @@ function newUnreachableError(): ApiError {
   );
 }
 
+/** GET /articles が返す記事1本。 */
+export type ArticleListItem = {
+  id: string;
+  title: string;
+  source_url: string;
+  /** 問いの数。問いがない記事は一覧に入らないので、1以上になる */
+  question_count: number;
+};
+
+/** 問いがある記事の一覧を取る。新しく登録した順に並んでいる。1本もなければ、空の配列を返す。 */
+export async function listArticles(): Promise<ArticleListItem[]> {
+  let res: Response;
+  try {
+    res = await fetch("/api/articles");
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const body = await res.json().catch(() => null);
+
+  if (res.ok && body) {
+    return body.articles;
+  }
+  if (body?.error) {
+    throw new ApiError(body.error.code, body.error.message);
+  }
+  throw newUnreachableError();
+}
+
 /** GET /articles/{id} が返す記事のうち、画面で使う分。questions は、読む順に並んでいる。 */
 export type Article = {
   title: string;
