@@ -18,6 +18,8 @@ type ActionBarProps = {
   busy: boolean;
   /** 失敗したときに見せる文。なければ空文字 */
   errorMessage: string;
+  /** 読み終えたあとに見せる文 */
+  finishedMessage: string;
   /** 「答えを見る」を押すと呼ばれる */
   onReveal: () => void;
   /** 「終える」を押すと呼ばれる */
@@ -32,6 +34,7 @@ export function ActionBar({
   canReveal,
   busy,
   errorMessage,
+  finishedMessage,
   onReveal,
   onFinish,
 }: ActionBarProps) {
@@ -65,7 +68,7 @@ export function ActionBar({
           )}
           {step === "finished" && (
             <p role="status" className="font-semibold">
-              読み終えました。書いた答えは記録してあります。
+              {finishedMessage}
             </p>
           )}
         </div>

@@ -125,7 +125,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/migrations`](backend/migrations/00001_create_articles.sql)、[`backend/internal/db`](backend/internal/db/queries) | goose のマイグレーションと、sqlc に渡すクエリ |
 | [`backend/internal/testdb`](backend/internal/testdb/testdb.go) | DB を使うテストに、マイグレーションを当てた専用のスキーマを渡す |
 | [`backend/cmd/server`](backend/cmd/server/main.go) | API サーバーの入り口。今あるのは `GET /healthz`、`POST /articles`、`GET /articles`、`GET /articles/{id}`、`GET /articles/{id}/key-points`、`POST /articles/{id}/answers`、`GET /articles/{id}/answers` |
-| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、登録した記事を選ぶトップページ、記事を登録するページ、読みながら答えるページと、API へ転送する設定。デモとして動かすと、記事を登録するページがなくなる |
+| [`frontend`](frontend/README.md) | 画面（Next.js）。今あるのは、登録した記事を選ぶトップページ、記事を登録するページ、読みながら答えるページと、API へ転送する設定。デモとして動かすと、記事を登録するページがなくなり、書いた答えは API に送らず、ブラウザにだけ置く |
 
 `cmd/measure` を除いて、どのパッケージにもテストがある。`backend/` を変えるプルリクエストごとに、GitHub Actions で `go vet` と `go test -race` を PostgreSQL 16 につないで流している。`frontend/` を変えるプルリクエストでは、lint と、型の確認を含むビルドを流している。
 
