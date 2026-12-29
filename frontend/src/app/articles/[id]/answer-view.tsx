@@ -16,6 +16,7 @@ import {
   type Article,
   type ArticleKeyPoints,
 } from "@/lib/api";
+import { isDemo } from "@/lib/demo";
 import { loadDraft, removeDraft, saveDraft } from "@/lib/draft";
 
 /** 問いを見て、読みながら答え、要点を確かめて終えるまでの画面。 */
@@ -33,10 +34,11 @@ export function AnswerView() {
   useEffect(() => {
     async function load() {
       try {
-        // 両方がそろってから出す。読み終えた記事に、空の入力欄が一瞬出るのを防ぐため
+        // 両方がそろってから出す。読み終えた記事に、空の入力欄が一瞬出るのを防ぐため。
+        // デモでは、サーバーの記録を聞かない。記録にあるのは運営者の答えで、訪問者に出さないため
         const [article, record] = await Promise.all([
           getArticle(params.id),
-          getAnswers(params.id),
+          isDemo ? null : getAnswers(params.id),
         ]);
 
         const restored = restore(params.id, record);
@@ -62,16 +64,22 @@ export function AnswerView() {
     load();
   }, [params.id]);
 
-  // 答えが変わるたびに保存し、読み終えたら消す
+  // 答えが変わるたびに保存する。読み終えたら、サーバーに記録があるので消す。
+  // デモでは、サーバーに記録がないので、読み終えたあとも残す
   useEffect(() => {
     // 読み込む前に保存すると、前に書いた答えを空で上書きしてしまう
     if (article === null) return;
 
-    if (step === "finished") {
+    if (step === "finished" && !isDemo) {
       removeDraft(params.id);
       return;
     }
-    saveDraft(params.id, { answers, gaveUp, revealed: step === "checking" });
+    saveDraft(params.id, {
+      answers,
+      gaveUp,
+      revealed: step !== "answering",
+      finished: step === "finished",
+    });
   }, [params.id, article, answers, gaveUp, step]);
 
   if (errorMessage !== "") {
@@ -144,7 +152,9 @@ export function AnswerView() {
         answer: answers[question.id] ?? "",
         gave_up: gaveUp[question.id] ?? false,
       }));
-      await finishArticle(params.id, list);
+      if (!isDemo) {
+        await finishArticle(params.id, list);
+      }
       setStep("finished");
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
@@ -201,6 +211,11 @@ export function AnswerView() {
         canReveal={answeredCount === article.questions.length}
         busy={busy}
         errorMessage={actionError}
+        finishedMessage={
+          isDemo
+            ? "読み終えました。書いた答えは、このブラウザに残ります。"
+            : "読み終えました。書いた答えは記録してあります。"
+        }
         onReveal={handleReveal}
         onFinish={handleFinish}
       />
@@ -210,17 +225,18 @@ export function AnswerView() {
 
 /**
  * 画面を開いたときの、答えと段階を決める。
- * 読み終えた記事なら、サーバーの記録から戻す。まだなら、ブラウザに保存した書きかけから戻す。どちらもなければ、空で始める。
+ * 読み終えた記事なら、サーバーの記録から戻す。まだなら、ブラウザに置いた答えから戻す。どちらもなければ、空で始める。
+ * デモでは、record は null。読み終えたかどうかも、ブラウザに置いたもので決める。
  */
 function restore(
   articleId: string,
-  record: AnswerRecord,
+  record: AnswerRecord | null,
 ): {
   answers: Record<string, string>;
   gaveUp: Record<string, boolean>;
   step: Step;
 } {
-  if (record.finished_at !== null) {
+  if (record !== null && record.finished_at !== null) {
     const answers: Record<string, string> = {};
     const gaveUp: Record<string, boolean> = {};
     for (const answer of record.answers) {
@@ -234,9 +250,12 @@ function restore(
   if (draft === null) {
     return { answers: {}, gaveUp: {}, step: "answering" };
   }
-  return {
-    answers: draft.answers,
-    gaveUp: draft.gaveUp,
-    step: draft.revealed ? "checking" : "answering",
-  };
+
+  let step: Step = "answering";
+  if (isDemo && draft.finished) {
+    step = "finished";
+  } else if (draft.revealed) {
+    step = "checking";
+  }
+  return { answers: draft.answers, gaveUp: draft.gaveUp, step };
 }
