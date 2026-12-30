@@ -9,6 +9,7 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 | `src/app/layout.tsx` | どのページにも共通する外側（サービス名、登録のページへのボタン、書体） |
 | `src/app/theme-button.tsx`、`src/app/theme-script.tsx`、`src/lib/theme.ts` | 明るい画面と暗い画面を切り替えるボタン、選んだ色を画面を描く前に付けるスクリプト、選んだ色を置く場所の名前 |
 | `src/app/page.tsx`、`src/app/article-list.tsx` | 登録した記事から、読む記事を選ぶトップページ（`/`）と、その一覧 |
+| `src/lib/search-articles.ts` | 記事の一覧から、検索の言葉に当てはまる記事を選ぶ。画面の中だけで探し、API は呼ばない |
 | `src/app/genre-picture.tsx` | 記事のカードに付ける、ジャンルの絵。ジャンルを増やしたときは、ここにも足す |
 | `src/app/register/` | 記事を登録するページ（`/register`）と、その入力欄 |
 | `src/app/flow-steps.tsx` | 記事を開いてから終えるまでの流れ。上の2つのページの下に出す |
