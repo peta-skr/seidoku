@@ -2,6 +2,7 @@ package question
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -29,6 +30,8 @@ const (
 	DiscardSupportsDuplicated                           // supports に同じ番号が2回ある
 	DiscardKeyPointUnsupported                          // どの引用にも支えられていない要点がある
 	DiscardQuoteNotFound                                // 引用が、本文に一字一句同じ形でない
+	DiscardURLFound                                     // 問いの文か要点に、URL が入っている
+	DiscardEmailFound                                   // 問いの文か要点に、メールアドレスが入っている
 )
 
 // DiscardedQuestion は、検証で捨てた問い1つの記録。
@@ -91,6 +94,10 @@ func (r DiscardReason) String() string {
 		return "key point unsupported"
 	case DiscardQuoteNotFound:
 		return "quote not found"
+	case DiscardURLFound:
+		return "url found"
+	case DiscardEmailFound:
+		return "email found"
 	default:
 		return "unknown"
 	}
@@ -98,7 +105,8 @@ func (r DiscardReason) String() string {
 
 // Verify は、LLM が返した問いの候補を確かめ、通った問いだけを、本文（content）に出てくる順に並べて返す。
 //
-// 形の決まりから外れた問いと、引用が本文にない問いは、問いごと捨てて、Discarded に記録する。
+// 形の決まりから外れた問い、URL かメールアドレスが入った問い、引用が本文にない問いは、
+// 問いごと捨てて、Discarded に記録する。
 // 2つ以上の決まりに当たった問いは、最初に当たった1つだけを記録する。
 // 見出しが本文にない引用と、見出しが空白だけの引用は、見出しを空文字にして、問いは残す。
 // これは、Discarded には記録しない。
@@ -160,6 +168,28 @@ func Verify(llmResult LLMResult, content string) VerifyResult {
 	}
 }
 
+// schemeURLPattern は、http:// か https:// に続きがあるものを見つける。
+// 「://」のすぐあとが、半角の英数字かハイフンなら、続きがあるとみなす。
+// ドットの付いた名前かどうかは見ないので、localhost や IP アドレスも見つける。
+// 空白や日本語が続くもの（「http://とhttps://の違い」など）は、見つけない。
+var schemeURLPattern = regexp.MustCompile(
+	`(?i)https?://[a-z0-9-]`,
+)
+
+// wwwURLPattern は、www. で始まる名前（www.example.com など）を見つける。
+// 「example.com」のような名前だけのものは、見つけない。
+// 「ASP.NET」のような技術の名前と見分けられず、正当な問いまで捨ててしまうため。
+var wwwURLPattern = regexp.MustCompile(
+	`(?i)www\.([a-z0-9-]+\.)+[a-z]{2,}\b`,
+)
+
+// emailPattern は、メールアドレス（win@example.com など）を見つける。
+// @ の前に名前がないもの（「@Override」など）は、見つけない。
+// git@github.com のような、接続先の書き方も見つける。
+var emailPattern = regexp.MustCompile(
+	`(?i)[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}`,
+)
+
 // checkShape は、問い1つが形の決まりを守っているかを確かめる。
 // 決まりは上から順に確かめ、最初に当たった決まりの種類を返す。
 // どの決まりにも当たらなければ、0 を返す。0 は、どの種類でもない値。
@@ -174,11 +204,31 @@ func checkShape(q Question) DiscardReason {
 		return DiscardBlankText
 	}
 
+	// 問いの文に URL が含まれている
+	if containsURL(q.Body) {
+		return DiscardURLFound
+	}
+
+	// 問いの文にメールアドレスが含まれている
+	if emailPattern.MatchString(q.Body) {
+		return DiscardEmailFound
+	}
+
 	// 要点のどれかが、空文字か空白だけ
 	if slices.ContainsFunc(q.KeyPoints, func(keyPoint string) bool {
 		return strings.TrimSpace(keyPoint) == ""
 	}) {
 		return DiscardBlankText
+	}
+
+	// 要点のどれかに URL が含まれている
+	if slices.ContainsFunc(q.KeyPoints, containsURL) {
+		return DiscardURLFound
+	}
+
+	// 要点のどれかにメールアドレスが含まれている
+	if slices.ContainsFunc(q.KeyPoints, emailPattern.MatchString) {
+		return DiscardEmailFound
 	}
 
 	// 引用のどれかが、空文字か空白だけ。見出しは空でもよいので、見ない
@@ -272,4 +322,10 @@ func clearMissingHeadings(q Question, content string) Question {
 
 	q.Evidence = evidences
 	return q
+}
+
+// containsURL は、文（text）に URL が入っているかを返す。
+// URL とみなすのは、schemeURLPattern か wwwURLPattern で見つかるもの。
+func containsURL(text string) bool {
+	return schemeURLPattern.MatchString(text) || wwwURLPattern.MatchString(text)
 }
