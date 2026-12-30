@@ -310,7 +310,7 @@ func TestMake(t *testing.T) {
 		articleID := insertTestArticle(t, ctx, pool, "a")
 
 		// 先に、別の問いを保存しておく
-		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions); err != nil {
+		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions, ""); err != nil {
 			t.Fatalf("SaveQuestions: %v", err)
 		}
 		before := selectArticleResult(t, ctx, pool, articleID)

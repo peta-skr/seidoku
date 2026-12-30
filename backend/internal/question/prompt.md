@@ -42,6 +42,23 @@
 
 14. 問いと要点は日本語で書く。記事が英語でも同じ。`quote` と `heading` は原文のまま。
 
+## ジャンル
+
+15. 記事のジャンルを、16番の一覧から1つだけ選んで `genre` に書く。
+    - 記事がいちばん詳しく説明しているもので選ぶ。記事が載っているサイトや、例のコードに使われている言語では選ばない。たとえば、AWS のサイトにある記事でも、Linux の仕組みを説明しているなら `Linux` にする。
+    - 一覧の「：」の左が大きい分類、右がその中のジャンルである。まず右のジャンルから選び、合うものがなければ、大きい分類の名前を選ぶ。たとえば、Elixir の記事は `言語` にする。
+    - どの大きい分類にも入らないときは `その他` にする。
+16. ジャンルの一覧
+    - 言語：Go、Python、JavaScript、TypeScript、Ruby、PHP、Java、Kotlin、Swift、Rust、C・C++、C#
+    - Web：React、Next.js、Vue.js、HTML・CSS、Node.js、Rails、Laravel、Spring Boot
+    - スマホアプリ：iOS、Android、Flutter
+    - データベース：PostgreSQL、MySQL、SQLite、Redis、MongoDB、DynamoDB
+    - クラウド：AWS、Google Cloud、Azure、Cloudflare
+    - インフラ：Docker、Kubernetes、Terraform、Linux
+    - AI：LLM、機械学習
+    - 設計・基礎：設計、分散システム、セキュリティ、ネットワーク、アルゴリズム、テスト、Git
+    - その他
+
 ## 返す項目
 
 - `questions`：問いの配列。問いごとに次の項目を持つ。
@@ -49,6 +66,7 @@
   - `key_points`：模範解答の要点。
   - `evidence`：根拠の配列。根拠ごとに `quote`、`heading`、`supports` を持つ。
 - `not_generated_reason`：根拠のある問いが2問に足りなかったときの理由。記事を登録した人にそのまま見せるので、日本語で1〜2文にする。2問以上作れたときは空文字にする。
+- `genre`：記事のジャンル。16番の一覧にある名前を、そのまま書く。
 - `self_report`：生成についての自己申告。この方針を直す材料にする。
   - `unit_fit`：この記事は問いを作る範囲として適切だったか（長すぎる、中心が複数ある、など）を1〜2文で書く。
   - `difficulties`：生成で迷った点や、方針のどれかを守りにくかった点を1〜2文で書く。

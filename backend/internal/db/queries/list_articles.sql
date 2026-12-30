@@ -1,5 +1,5 @@
 -- name: ListArticlesWithQuestions :many
--- 問いがある記事を、問いの数を付けて、新しく登録した順に返す。
+-- 問いがある記事を、ジャンルと問いの数を付けて、新しく登録した順に返す。ジャンルがまだない記事では、genre が NULL になる。
 --
 -- 問いと INNER JOIN するので、問いが1つもない記事（まだ作っていない、作れなかった）は返らない。
 --
@@ -9,6 +9,7 @@ SELECT
       a.id
     , a.title
     , a.source_url
+    , a.genre
     , count(*) AS question_count
 FROM
     articles a

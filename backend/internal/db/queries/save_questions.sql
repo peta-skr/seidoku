@@ -1,5 +1,6 @@
 -- name: MarkQuestionsGenerated :execrows
 -- 記事に「問いを作った日時」を入れる。問いを作れなかったときは、理由も一緒に入れる（作れたときは NULL を渡す）。
+-- 問いを作れたときは、ジャンルも一緒に入れる（決まらなかったときは NULL を渡す）。
 -- 日時がもう入っている記事には、何も入れない。入った行の数（1 か 0）を返す。
 -- 0 のときは、日時がもう入っているか、記事がないかのどちらか。呼ぶ側が ArticleExists で見分ける。
 --
@@ -9,6 +10,7 @@ UPDATE articles
 SET
       questions_generated_at = now()
     , questions_failure_reason = sqlc.narg('failure_reason')
+    , genre = sqlc.narg('genre')
 WHERE
     id = @id
     AND questions_generated_at IS NULL

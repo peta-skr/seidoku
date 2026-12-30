@@ -36,6 +36,20 @@
       }
     },
     "not_generated_reason": { "type": "string" },
+    "genre": {
+      "type": "string",
+      "enum": [
+        "言語", "Go", "Python", "JavaScript", "TypeScript", "Ruby", "PHP", "Java", "Kotlin", "Swift", "Rust", "C・C++", "C#",
+        "Web", "React", "Next.js", "Vue.js", "HTML・CSS", "Node.js", "Rails", "Laravel", "Spring Boot",
+        "スマホアプリ", "iOS", "Android", "Flutter",
+        "データベース", "PostgreSQL", "MySQL", "SQLite", "Redis", "MongoDB", "DynamoDB",
+        "クラウド", "AWS", "Google Cloud", "Azure", "Cloudflare",
+        "インフラ", "Docker", "Kubernetes", "Terraform", "Linux",
+        "AI", "LLM", "機械学習",
+        "設計・基礎", "設計", "分散システム", "セキュリティ", "ネットワーク", "アルゴリズム", "テスト", "Git",
+        "その他"
+      ]
+    },
     "self_report": {
       "type": "object",
       "properties": {
@@ -46,6 +60,6 @@
       "additionalProperties": false
     }
   },
-  "required": ["questions", "not_generated_reason", "self_report"],
+  "required": ["questions", "not_generated_reason", "genre", "self_report"],
   "additionalProperties": false
 }

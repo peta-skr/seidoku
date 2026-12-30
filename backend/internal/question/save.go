@@ -25,10 +25,11 @@ var (
 )
 
 // SaveQuestions は、検証を通った問いを、articleID の記事の問いとして保存する。
-// 問い、要点、根拠の引用、引用と要点の結び付きを入れ、記事に「問いを作った日時」を入れる。
+// 問い、要点、根拠の引用、引用と要点の結び付きを入れ、記事に「問いを作った日時」とジャンルを入れる。
 // 全部を1つのトランザクションで行い、途中で失敗したら何も残さない。
 //
 // questions の並びが問いの順番になる。順番の番号（position）は、前から 1、2、3 と振る。
+// genre は記事のジャンル。空文字なら、ジャンルなし（NULL）で保存する。一覧にある値かは、ここでは確かめない。
 //
 // 記事に「問いを作った日時」がもう入っているときは、何も入れずに nil を返す。
 // 先に保存した問いや、先に残した「作れなかった理由」を、あとから来た保存で書き換えないため。
@@ -36,7 +37,7 @@ var (
 // 次のときはエラーを返し、何も入れない。
 //   - questions が2問に届かない（作れなかった記事は、SaveFailureReason で理由を残す）
 //   - articleID の記事がない
-func SaveQuestions(ctx context.Context, pool *pgxpool.Pool, articleID string, questions []VerifiedQuestion) error {
+func SaveQuestions(ctx context.Context, pool *pgxpool.Pool, articleID string, questions []VerifiedQuestion, genre string) error {
 	if len(questions) < minQuestions {
 		return fmt.Errorf("save questions: %w: got %d, want at least %d", errTooFewQuestions, len(questions), minQuestions)
 	}
@@ -57,7 +58,10 @@ func SaveQuestions(ctx context.Context, pool *pgxpool.Pool, articleID string, qu
 
 	// 最初に、記事に日時を入れる。入らなければ、この記事にはもう結果があるので、問いを入れずに終わる。
 	// 問いを入れる前に行うのは、同時に来たもう片方を、ここで待たせるため
-	marked, err := markGenerated(ctx, q, id, pgtype.Text{})
+	marked, err := markGenerated(ctx, q, db.MarkQuestionsGeneratedParams{
+		ID:    id,
+		Genre: pgtype.Text{String: genre, Valid: genre != ""},
+	})
 	if err != nil {
 		return fmt.Errorf("save questions: %w", err)
 	}
@@ -97,7 +101,10 @@ func SaveFailureReason(ctx context.Context, pool *pgxpool.Pool, articleID string
 
 	// 入れるのは記事の1行だけなので、トランザクションは張らない。
 	// 日時がもう入っていたとき（marked が false）も、することはない
-	_, err = markGenerated(ctx, db.New(pool), id, pgtype.Text{String: reason, Valid: true})
+	_, err = markGenerated(ctx, db.New(pool), db.MarkQuestionsGeneratedParams{
+		ID:            id,
+		FailureReason: pgtype.Text{String: reason, Valid: true},
+	})
 	if err != nil {
 		return fmt.Errorf("save failure reason: %w", err)
 	}
@@ -114,13 +121,10 @@ func parseArticleID(articleID string) (pgtype.UUID, error) {
 	return id, nil
 }
 
-// markGenerated は、記事に「問いを作った日時」と、あれば理由を入れる。
+// markGenerated は、params.ID の記事に「問いを作った日時」と、あれば理由とジャンルを入れる。
 // 入れたら true、日時がもう入っていて何も入れなかったら false を返す。記事がないときは errArticleNotFound。
-func markGenerated(ctx context.Context, q *db.Queries, id pgtype.UUID, reason pgtype.Text) (bool, error) {
-	rows, err := q.MarkQuestionsGenerated(ctx, db.MarkQuestionsGeneratedParams{
-		ID:            id,
-		FailureReason: reason,
-	})
+func markGenerated(ctx context.Context, q *db.Queries, params db.MarkQuestionsGeneratedParams) (bool, error) {
+	rows, err := q.MarkQuestionsGenerated(ctx, params)
 	if err != nil {
 		return false, err
 	}
@@ -129,12 +133,12 @@ func markGenerated(ctx context.Context, q *db.Queries, id pgtype.UUID, reason pg
 	}
 
 	// 0 行なのは、日時がもう入っているか、記事がないか。記事があるかを見て分ける
-	exists, err := q.ArticleExists(ctx, id)
+	exists, err := q.ArticleExists(ctx, params.ID)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
-		return false, fmt.Errorf("%w: %s", errArticleNotFound, id.String())
+		return false, fmt.Errorf("%w: %s", errArticleNotFound, params.ID.String())
 	}
 	return false, nil
 }

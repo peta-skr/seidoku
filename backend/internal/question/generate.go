@@ -14,6 +14,8 @@ type LLMResult struct {
 	// NotGeneratedReason は、問いを作れなかった（または少ししか作れなかった）ときに
 	// LLM が返す、記事全体についての理由
 	NotGeneratedReason string `json:"not_generated_reason"`
+	// Genre は、LLM が一覧から選んだ、記事のジャンル。大文字と小文字が一覧と違うことがあるので、findGenre を通して使う
+	Genre string `json:"genre"`
 	// SelfReport は LLM の自己申告。保存せず、ログに出す
 	SelfReport SelfReport `json:"self_report"`
 }
