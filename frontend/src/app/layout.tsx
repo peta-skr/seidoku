@@ -16,6 +16,10 @@ const notoSansJP = Noto_Sans_JP({
 export const metadata: Metadata = {
   title: "seidoku",
   description: "技術記事を読んで問いに答え、間隔をあけて復習する",
+  // iPhone の Safari に、問いや要点の中の文字を、自動でリンクにしないよう頼む。
+  // 記事に仕込まれた連絡先が問いに紛れても、押して外へ出られないようにするため。
+  // 公開されている WebKit のソースが読むのは telephone だけで、email と url は、効くとは限らない
+  formatDetection: { email: false, url: false, telephone: false },
 };
 
 export const viewport: Viewport = { colorScheme: "light dark" };
