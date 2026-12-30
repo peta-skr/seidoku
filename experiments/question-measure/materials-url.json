@@ -1,0 +1,44 @@
+[
+  {
+    "id": "u1",
+    "slug": "mdn-same-origin-policy",
+    "kind": "公式文書",
+    "lang": "ja",
+    "url": "https://developer.mozilla.org/ja/docs/Web/Security/Same-origin_policy"
+  },
+  {
+    "id": "u2",
+    "slug": "mdn-cors",
+    "kind": "公式文書",
+    "lang": "ja",
+    "url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CORS"
+  },
+  {
+    "id": "u3",
+    "slug": "mdn-what-is-a-url",
+    "kind": "公式文書",
+    "lang": "ja",
+    "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL"
+  },
+  {
+    "id": "u4",
+    "slug": "mdn-redirections",
+    "kind": "公式文書",
+    "lang": "ja",
+    "url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/Redirections"
+  },
+  {
+    "id": "u5",
+    "slug": "git-protocols",
+    "kind": "公式文書",
+    "lang": "ja",
+    "url": "https://git-scm.com/book/ja/v2/Git%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC-%E3%83%97%E3%83%AD%E3%83%88%E3%82%B3%E3%83%AB"
+  },
+  {
+    "id": "u6",
+    "slug": "cloudflare-spf",
+    "kind": "解説",
+    "lang": "ja",
+    "url": "https://www.cloudflare.com/ja-jp/learning/dns/dns-records/dns-spf-record/"
+  }
+]

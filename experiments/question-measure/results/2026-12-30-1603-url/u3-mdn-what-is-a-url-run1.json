@@ -1,0 +1,206 @@
+{
+  "id": "u3",
+  "slug": "mdn-what-is-a-url",
+  "run": 1,
+  "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL",
+  "final_url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL",
+  "title": "URL とは何か - ウェブ開発の学習 | MDN",
+  "content_chars": 6124,
+  "content_sha256": "93710290b05a301fed07a5805a7a0ac6854e9bb3505a07729ca65521051fcea8",
+  "started_at": "2026-12-30T16:03:28.8262366+09:00",
+  "elapsed_sec": 9.1875394,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXUyWbakxSHFmqVrDWsc",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 8616,
+    "output_tokens": 1201,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 8616,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1201,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "HTML 文書の中のリンクでは URL の一部を省いて書けるのに、ブラウザーのアドレスバーでは省略できる部分が限られ、ほぼ完全な URL が必要になるのはなぜか。",
+        "key_points": [
+          "アドレスバーに入力する URL には、欠けた部分を推測するための前提となる情報がない。",
+          "文書内の URL なら、ブラウザーが既に知っているその文書自身の URL を使って、足りない部分を埋められる。"
+        ],
+        "evidence": [
+          {
+            "quote": "ブラウザーのアドレスバーでは、 URL にはコンテキストがありません。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ブラウザーはすでに文書自身の URL を持っているので、この情報を文書内で利用される URL の欠けている部分を補うために利用することができます。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTML 文書内の相対 URL で、パスを「/」で始める場合と「/」なしで始める場合とでは、リソースを探す起点はどう変わるか。文書を別のディレクトリーに移したときに指す先がどうなるかも含めて説明せよ。",
+        "key_points": [
+          "「/」で始めるとサーバーの最上位が起点になるため、同じサーバー内で文書を移しても指す先は変わらない。",
+          "「/」なしで始めると現在の文書があるディレクトリーが起点になるため、文書を移すと指す先も変わる。"
+        ],
+        "evidence": [
+          {
+            "quote": "URL のパスの部分が / の文字で始まっていれば、ブラウザーは現在の文書で指定されているコンテキストを参照せずに、サーバーの最上位のルートからそのリソースを取得します。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ブラウザーは、現在のリソースを含むサブディレクトリ内で文書を探します。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "ランダムな文字列のような URL ではなく、意味の分かる単語で構成したセマンティック URL にすると、何が得られるか。利用者と検索エンジンのそれぞれについて説明せよ。",
+        "key_points": [
+          "利用者は、自分がサイトのどこにいて何を見ているのかを URL から把握しやすくなる。",
+          "検索エンジンによっては、URL に含まれる単語の意味を関連ページの分類に役立てられる。"
+        ],
+        "evidence": [
+          {
+            "quote": "ウェブ上のどこにいるのか、何をしているのか、何を読んでいるのか、何と対話しているかといった観点のことが、ユーザーにとって明確になります。",
+            "heading": "セマンティック URL",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "検索エンジンによっては、関連するページを分類するためにこれらのセマンティックを使用することがあります。",
+            "heading": "セマンティック URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "Web",
+    "self_report": {
+      "unit_fit": "URL の構成要素、相対 URL の解決、セマンティック URL と話題は複数あるが、入門記事として一度に読める長さで、範囲はおおむね適切だった。",
+      "difficulties": "構成要素の説明は用語の定義が中心で、理由や条件変化を問える箇所が限られた。相対 URL の問いで文書を移した場合の結果は、本文の解決規則から導いたもので、本文に直接の記述はない。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 8216,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 9121,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 13968,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 3,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 6,
+    "quotes_exact": 6,
+    "quotes_loose": 6,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

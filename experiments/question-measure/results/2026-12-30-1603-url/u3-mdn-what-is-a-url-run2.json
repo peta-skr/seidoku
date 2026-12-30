@@ -1,0 +1,221 @@
+{
+  "id": "u3",
+  "slug": "mdn-what-is-a-url",
+  "run": 2,
+  "url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL",
+  "final_url": "https://developer.mozilla.org/ja/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL",
+  "title": "URL とは何か - ウェブ開発の学習 | MDN",
+  "content_chars": 6124,
+  "content_sha256": "93710290b05a301fed07a5805a7a0ac6854e9bb3505a07729ca65521051fcea8",
+  "started_at": "2026-12-30T16:03:38.0173823+09:00",
+  "elapsed_sec": 8.9945701,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXUzBMyHbDLJDnUCqkNr",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 8616,
+    "output_tokens": 1268,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 8616,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1268,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "Web ページの URL で、ポート番号を書かなくてもアクセスできることが多いのはなぜか。また、どのような場合に省略できなくなるか。",
+        "key_points": [
+          "サーバーがプロトコルごとに決まった標準のポートで待ち受けていれば、明示しなくてよい。",
+          "サーバーが標準とは違うポートでリソースを公開している場合は、URL に書かなければならない。"
+        ],
+        "evidence": [
+          {
+            "quote": "ウェブサーバーが HTTP プロトコルの標準ポート（HTTP は 80、 HTTPS は 443）を使用してリソースへのアクセスを許可している場合は、通常、この項目は省略されます。",
+            "heading": "オーソリティ",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "プロトコル（ブラウザーは既定で HTTP を使用します）やポート番号（対象となるウェブサーバーが通常以外のポートを使用している場合にのみ必要）を含める必要はありませんが、 URL の他の部分はすべて必要です。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTML 文書の中では相対 URL が使えるのに、ブラウザーのアドレスバーでは絶対 URL を入力する必要があるのはなぜか。",
+        "key_points": [
+          "文書内では、ブラウザーが把握しているその文書自身の URL から、足りない部分を補完できる。",
+          "アドレスバーには、補完の基準になるコンテキストが存在しない。"
+        ],
+        "evidence": [
+          {
+            "quote": "ブラウザーはすでに文書自身の URL を持っているので、この情報を文書内で利用される URL の欠けている部分を補うために利用することができます。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ブラウザーのアドレスバーでは、 URL にはコンテキストがありません。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTML 文書内に書く、プロトコルとドメイン名を省いた相対 URL で、パスの先頭に「/」を付ける場合と、付けずに名前から書き始める場合とでは、ブラウザーがリソースを探す場所はどう変わるか。",
+        "key_points": [
+          "「/」を付けると、現在の文書の位置に関係なく、サーバーの最上位を起点に探す。",
+          "「/」を付けずに名前から始めると、現在のリソースがあるサブディレクトリを起点に探す。"
+        ],
+        "evidence": [
+          {
+            "quote": "URL のパスの部分が / の文字で始まっていれば、ブラウザーは現在の文書で指定されているコンテキストを参照せずに、サーバーの最上位のルートからそのリソースを取得します。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "サブリソース: Howto/Web_mechanics/What_is_a_URL — プロトコルとドメイン名がなく、パスが / で始まっていません。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "ブラウザーは、現在のリソースを含むサブディレクトリ内で文書を探します。",
+            "heading": "絶対 URL と相対 URL",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "Web",
+    "self_report": {
+      "unit_fit": "URL の構成要素と、絶対 URL・相対 URL の解決という中心が明確で、問いを作る範囲としておおむね適切だった。",
+      "difficulties": "用語の説明が多く、理由や条件を問える箇所が限られていた。セマンティック URL の利点や URL 内の資格情報も候補だったが、中心の仕組みから外れるため見送った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 3634,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 8216,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 9121,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 3,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 7,
+    "quotes_exact": 7,
+    "quotes_loose": 7,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

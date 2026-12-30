@@ -1,0 +1,301 @@
+{
+  "id": "u2",
+  "slug": "mdn-cors",
+  "run": 2,
+  "url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CORS",
+  "final_url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CORS",
+  "title": "オリジン間リソース共有 (CORS) - HTTP | MDN",
+  "content_chars": 17249,
+  "content_sha256": "aa6585a48faa8ca06df5e9a5cb46e43c189ff951b2d6dc28980900dff72dc19f",
+  "started_at": "2026-12-30T16:03:49.6204698+09:00",
+  "elapsed_sec": 18.5298335,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXV132Suf4HznbidFYza",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 15383,
+    "output_tokens": 2358,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 15383,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 2358,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "CORS では、HTML フォームでも送れるような単純リクエストについては、事前確認(プリフライト)なしで直接サーバーに送ることが認められている。なぜ事前確認を省いてよいと考えられているのか。また、その場合でもサーバー側の許可が必要なのは何に対してか。",
+        "key_points": [
+          "フォームは CORS 以前から任意のオリジンへ送信できたため、サーバーは CSRF 対策を既に済ませているはずだと見なせる。",
+          "スクリプトから送られても、脅威の大きさは従来のフォーム送信を上回らない。",
+          "レスポンスの中身を呼び出し元のスクリプトに渡すことには、サーバーの明示的な許可が要る。"
+        ],
+        "evidence": [
+          {
+            "quote": "その動機は、HTML 4.0 からの <form> 要素(サイト間 fetch() と XMLHttpRequest に先行する)は、どのオリジンにでも単純なリクエストを送信できるので、サーバーを書く人はすでにクロスサイトリクエストフォージェリー (CSRF) から保護していなければならないからです。",
+            "heading": "単純リクエスト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "この仮定の下では、 CSRF の脅威はフォーム送信の脅威よりも悪くないので、サーバーはフォーム送信のように見えるすべてのリクエストを受け取ることを(プリフライトリクエストに応答することによって)オプトインする必要はないのです。",
+            "heading": "単純リクエスト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "しかし、サーバーは Access-Control-Allow-Origin を使用して、レスポンスをスクリプトと共有することを選択する必要があります。",
+            "heading": "単純リクエスト",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "CORS で、独自ヘッダーを付けた POST などを別オリジンへ送るとき、ブラウザーが本番のリクエストの前にプリフライトリクエストを送るのはなぜか。サーバーがそこで何をできるようになるかも含めて説明せよ。",
+        "key_points": [
+          "サーバー上のデータに影響を及ぼしかねないリクエストを、安全か確かめないまま送るのを避けるため。",
+          "サーバーは、本番で使われるメソッドやヘッダーを事前に知り、受け入れるかどうかを判断できる。",
+          "確認にはリソースを変更しないメソッドを使うので、問い合わせ自体は副作用を起こさない。"
+        ],
+        "evidence": [
+          {
+            "quote": "単純リクエストとは異なり、「プリフライト」リクエストは始めに OPTIONS メソッドによる HTTP リクエストを他のドメインにあるリソースに向けて送り、実際のリクエストを送信しても安全かどうかを確かめます。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "オリジン間リクエストがユーザーデータに影響を与える可能性があるような場合に、プリフライトを行います。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "OPTIONS は HTTP/1.1 のメソッドであり、サーバーから付加的な情報を得るために用いるもので、また安全なメソッド、つまりリソースを変更するためには使用できないメソッドです。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "Access-Control-Request-Method ヘッダーは、プリフライトリクエストの一部として、実際のリクエストが POST リクエストメソッドで行われることをサーバーに通知します。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Access-Control-Request-Headers ヘッダーは、実際のリクエストにカスタムヘッダーである X-PINGOTHER および Content-Type が含まれることをサーバーに通知します。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "ここでサーバーは、この状況下でリクエストの受け入れを望むかを判断する機会が与えられます。",
+            "heading": "プリフライトリクエスト",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "CORS で、資格情報なしの単純な GET に対して全オリジンからのアクセスを許可し、正常に動いているサーバーがある。クライアントがこの GET に Cookie を含めるように変えると、サーバーの設定がそのままの場合に何が起きるか。また、レスポンスを読めるようにするには、サーバーの応答をどう変える必要があるか。",
+        "key_points": [
+          "リクエストはプリフライトなしでサーバーに届くが、ブラウザーがレスポンスを遮断し、スクリプトからは読めない。",
+          "許可するオリジンを、ワイルドカードではなく具体的な値で返す必要がある。",
+          "資格情報付きのアクセスを認めることを、レスポンスヘッダーで明示する必要がある。"
+        ],
+        "evidence": [
+          {
+            "quote": "これは単純な GET リクエストなのでプリフライトは行いませんが、ブラウザーは Access-Control-Allow-Credentials ヘッダーが true に設定されていないレスポンスを拒否し、ウェブコンテンツを呼び出すレスポンスを作成しないでしょう。",
+            "heading": "資格情報を含むリクエスト",
+            "supports": [
+              1,
+              3
+            ]
+          },
+          {
+            "quote": "サーバーは Access-Control-Allow-Origin ヘッダーで * ワイルドカードを指定してはならず、 Access-Control-Allow-Origin: https://example.com のように、明示的にオリジンを指定しなければなりません。",
+            "heading": "資格情報付きリクエストとワイルドカード",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "リクエストが資格情報(多くの場合は Cookie ヘッダー)を含んでおり、そのレスポンスが Access-Control-Allow-Origin: * ヘッダー(つまりワイルドカード)を含んでいる場合、ブラウザーはレスポンスへのアクセスをブロックし、開発ツールのコンソールに CORS エラーを報告します。",
+            "heading": "資格情報付きリクエストとワイルドカード",
+            "supports": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "ネットワーク",
+    "self_report": {
+      "unit_fit": "単純リクエスト、プリフライト、資格情報付きリクエストという3つの中心があり、それぞれ1問ずつ作るのに適した範囲だった。後半のヘッダー一覧は前半の繰り返しが多く、問いの対象にしなかった。",
+      "difficulties": "資格情報付きリクエストでワイルドカードが禁止される理由は本文に書かれていないため、理由ではなく条件が変わったときの挙動を問う形にした。ジャンルは Web、セキュリティ、ネットワークのどれにするかで迷い、HTTP ヘッダーによるやりとりの説明が中心なのでネットワークを選んだ。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 3799,
+      "quotes": [
+        {
+          "exact": false,
+          "loose": false,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": false,
+          "loose": false,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 8220,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 19040,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": false,
+          "loose": false,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 3,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 12,
+    "quotes_exact": 9,
+    "quotes_loose": 9,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}
