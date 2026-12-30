@@ -13,11 +13,15 @@
 
 ## 画面
 
-Go の公式ブログの記事 [Go Concurrency Patterns: Context](https://go.dev/blog/context) を登録したときの画面。問いと要点は、Claude の API が作ったもの。
+トップページには、登録した記事が並ぶ。カードの絵は、LLM が記事ごとに選んだジャンルで決まる。画面の色は、明るい色と暗い色を切り替えられる。
+
+![トップページ。Go、PostgreSQL、分散システムの記事のカードが、ジャンルの絵と一緒に並んでいる](docs/images/list.png)
+
+ここからは、Go の公式ブログの記事 [Go Concurrency Patterns: Context](https://go.dev/blog/context) を登録したときの画面。問いと要点は、Claude の API が作ったもの。
 
 **1. 記事の URL を登録する。** 1分ほどで問いができる。
 
-![記事を登録するページ。URL の入力欄と「登録する」のボタンがある](docs/images/register.png)
+![記事を登録するページ。URL の入力欄と「登録する」のボタンがあり、下に登録したあとの流れが出ている](docs/images/register.png)
 
 **2. 先に問いを読み、元の記事を読みながら答えを書く。** 要点は、まだ見えない。
 
