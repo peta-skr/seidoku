@@ -1,7 +1,6 @@
 package article
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,8 +11,6 @@ import (
 	"net/netip"
 	"syscall"
 	"time"
-
-	"codeberg.org/readeck/go-readability/v2"
 )
 
 // Fetcher は記事のページを取得して、本文を取り出す。
@@ -255,7 +252,7 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string) (FetchResult, error)
 		return FetchResult{}, &FetchError{Kind: FetchTooLarge}
 	}
 
-	article, err := readability.FromReader(bytes.NewReader(data), resp.Request.URL)
+	article, err := extractArticle(data, resp.Request.URL)
 	if err != nil {
 		return FetchResult{}, err
 	}
