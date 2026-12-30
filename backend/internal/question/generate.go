@@ -60,7 +60,7 @@ type Generator interface {
 type GenerateErrorKind int
 
 const (
-	GenerateUnavailable     GenerateErrorKind = iota + 1 // API につながらない、時間切れ、混雑、API 側のエラー
+	GenerateUnavailable     GenerateErrorKind = iota + 1 // API につながらない、時間切れ、混雑、API 側のエラー、返事がスキーマに合わなかった
 	GenerateRequestRejected                              // API が要求を受け付けなかった（API キーの誤り、クレジット切れ、要求の形の誤りなど）
 	GenerateInvalidOutput                                // 返事を使えない（JSON として読めない、テキストがない、想定していない理由で終わった）
 	GenerateTruncated                                    // 出力が上限で切れた

@@ -32,7 +32,8 @@ func mustReadGenres(data []byte) []string {
 
 // findGenre は、LLM が返した name に当たるジャンルを、一覧の表記で返す。一覧になければ、空文字と false を返す。
 //
-// 大文字と小文字の違いは無視する。構造化出力は enum の値を守らせるが、大文字と小文字までは保証しないため
+// 大文字と小文字の違いは無視する。Claude 5.5 以前のモデルでは、大文字と小文字が enum と違って返ることがあるため。
+// 今のモデルでは起きないはずだが、モデルを変えても困らないように、区別しないままにする
 // （https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models の Enum value capitalization）。
 func findGenre(name string) (string, bool) {
 	for _, genre := range genres {

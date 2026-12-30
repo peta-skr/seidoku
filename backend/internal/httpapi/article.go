@@ -154,7 +154,7 @@ var (
 	apiErrConnectFailed = apiError{http.StatusBadGateway, "fetch_connect_failed", "ページにつながりませんでした。URL を確かめるか、時間をおいてもう一度試してください。"}
 	apiErrSiteError     = apiError{http.StatusBadGateway, "site_error", "ページのあるサイトで問題が起きています。時間をおいて、もう一度試してください。"}
 
-	// 問いを作る API に届かなかった（502）。つながらない、混雑、時間切れ。記事は登録したまま残り、もう一度登録すると、問いだけを作り直す
+	// 問いを作る API から、使える返事をもらえなかった（502）。つながらない、混雑、時間切れ、返事がスキーマに合わない。記事は登録したまま残り、もう一度登録すると、問いだけを作り直す
 	apiErrGenerationUnavailable = apiError{http.StatusBadGateway, "generation_unavailable", "今は問いを作れませんでした。時間をおいて、もう一度登録してください。"}
 
 	// 時間切れ（504）
@@ -457,7 +457,7 @@ func newRegisterError(err error) apiError {
 	}
 
 	// 問いの生成の失敗は、やり直せば通りそうなものだけを分ける。
-	// ほかの種類（API キーの誤り、クレジット切れ、読めない返事、上限で切れた）は、待っても直るとは限らないので、下の 500 にする
+	// ほかの種類（API キーの誤り、クレジット切れ、JSON として読めない返事、上限で切れた）は、待っても直るとは限らないので、下の 500 にする
 	var ge *question.GenerateError
 	if errors.As(err, &ge) && ge.Kind == question.GenerateUnavailable {
 		return apiErrGenerationUnavailable
