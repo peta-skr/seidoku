@@ -6,17 +6,20 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 
 | 場所 | 中身 |
 |---|---|
-| `src/app/layout.tsx` | どのページにも共通する外側（サービス名、幅、書体） |
+| `src/app/layout.tsx` | どのページにも共通する外側（サービス名、登録のページへのボタン、書体） |
+| `src/app/theme-button.tsx`、`src/app/theme-script.tsx`、`src/lib/theme.ts` | 明るい画面と暗い画面を切り替えるボタン、選んだ色を画面を描く前に付けるスクリプト、選んだ色を置く場所の名前 |
 | `src/app/page.tsx`、`src/app/article-list.tsx` | 登録した記事から、読む記事を選ぶトップページ（`/`）と、その一覧 |
 | `src/app/register/` | 記事を登録するページ（`/register`）と、その入力欄 |
 | `src/app/flow-steps.tsx` | 記事を開いてから終えるまでの流れ。上の2つのページの下に出す |
+| `src/app/wave.tsx`、`src/app/line-icon.tsx` | トップページの帯に敷く波の模様と、ボタンなどに付ける小さな絵 |
+| `src/app/not-found.tsx` | 開いた URL のページがないときの画面 |
 | `src/app/articles/[id]/` | 問いを見て、読みながら答えるページ（`/articles/{id}`）。答えを書き、要点を確かめて終えるまでをする |
 | `src/app/articles/[id]/answer-view.tsx` | 答えるページの全体。答えの状態を持ち、API を呼び、下の部品を並べる |
 | `src/app/articles/[id]/` の `article-header.tsx`、`question-card.tsx`、`action-bar.tsx`、`page-message.tsx` | 見た目だけの部品。状態は持たず、渡された値だけで表示が決まる |
 | `src/lib/api.ts` | Go の API を呼ぶ関数 |
 | `src/lib/draft.ts` | 書いている途中の答えを、ブラウザ（localStorage）に保存する関数。デモでは、読み終えたあとの答えも置く |
 | `src/lib/demo.ts` | デモとして動かすかを、環境変数から決める |
-| `src/app/globals.css` | 画面で使う色と書体の名前 |
+| `src/app/globals.css` | 画面で使う色と書体の名前。明るい画面と暗い画面の色を、並べて書く |
 | `next.config.ts` | `/api/...` を Go の API へ流す設定 |
 
 ## 動かし方

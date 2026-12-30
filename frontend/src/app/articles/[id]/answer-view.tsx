@@ -93,7 +93,7 @@ export function AnswerView() {
   // 登録の画面からは移ってこない。URL をじかに開いたときだけ、ここに来る
   if (article.questions.length === 0) {
     return (
-      <main className="mx-auto w-full max-w-[860px] flex-1 px-6 pt-10 pb-6">
+      <main className="mx-auto w-full max-w-[948px] flex-1 px-4 pt-2 pb-6 sm:px-6 sm:pt-5">
         <ArticleHeader
           title={article.title}
           sourceUrl={article.source_url}
@@ -174,7 +174,7 @@ export function AnswerView() {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-[860px] flex-1 px-6 pt-10 pb-6">
+      <main className="mx-auto w-full max-w-[948px] flex-1 px-4 pt-2 pb-6 sm:px-6 sm:pt-5">
         <ArticleHeader
           title={article.title}
           sourceUrl={article.source_url}

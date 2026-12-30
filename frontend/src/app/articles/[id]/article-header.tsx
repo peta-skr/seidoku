@@ -1,34 +1,43 @@
+import Link from "next/link";
+import { LineIcon } from "@/app/line-icon";
+
 type ArticleHeaderProps = {
   /** 記事の題 */
   title: string;
   /** 元の記事を開くための URL */
   sourceUrl: string;
-  /** 題の下に出す文 */
+  /** 問いの前に出す文 */
   lead: string;
 };
 
-/** 記事の題と、元の記事へのリンク。本文は画面に出さないので、利用者はこのリンクから読む。 */
+/** 一覧に戻るリンク、記事の題、元の記事へのリンク。本文は画面に出さないので、利用者は元の記事のリンクから読む。 */
 export function ArticleHeader({ title, sourceUrl, lead }: ArticleHeaderProps) {
   return (
-    <div className="pb-11 wrap-anywhere">
-      <h1 className="text-[32px] leading-[1.45] font-extrabold">{title}</h1>
-      <p className="mt-3 text-muted">{lead}</p>
-      {/* 別のタブで開く。この画面を残したまま、記事と並べて読めるようにするため */}
-      <a
-        href={sourceUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-flex min-h-11 items-center gap-2 font-semibold text-accent underline underline-offset-4"
+    <div className="wrap-anywhere">
+      <Link
+        href="/"
+        className="mb-2 inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-muted hover:text-accent sm:mb-4"
       >
-        元の記事を開く
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5 fill-none stroke-current stroke-2"
+        <LineIcon name="back" />
+        記事一覧に戻る
+      </Link>
+      <div className="border-b-2 border-ink pb-4 sm:pb-5">
+        <p className="text-sm text-muted">{new URL(sourceUrl).hostname}</p>
+        <h1 className="mt-1 mb-2 text-[23px] leading-[1.5] font-bold sm:text-[32px]">
+          {title}
+        </h1>
+        {/* 別のタブで開く。この画面を残したまま、記事と並べて読めるようにするため */}
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-accent underline-offset-4 hover:underline"
         >
-          <path d="M5 3h8v8M13 3L3 13" />
-        </svg>
-      </a>
+          元の記事を開く
+          <LineIcon name="external" className="size-[17px]" />
+        </a>
+      </div>
+      <p className="my-6 break-phrase text-[15px] text-muted">{lead}</p>
     </div>
   );
 }

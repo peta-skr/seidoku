@@ -1,3 +1,5 @@
+import { LineIcon } from "@/app/line-icon";
+
 /**
  * 画面の段階。
  * - answering：読みながら答えている
@@ -39,13 +41,25 @@ export function ActionBar({
   onFinish,
 }: ActionBarProps) {
   return (
-    <div className="sticky bottom-0 border-t border-line bg-white">
-      <div className="mx-auto flex max-w-[860px] flex-wrap items-center justify-between gap-x-6 gap-y-2.5 px-6 py-3.5">
-        <p className="font-semibold">
-          答えた問い {answeredCount} / {totalCount}
-        </p>
+    <div className="sticky bottom-0 border-t border-line bg-panel">
+      <div className="mx-auto flex max-w-[948px] flex-wrap items-center justify-between gap-x-6 gap-y-2.5 px-4 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 font-semibold">
+          <p>
+            答えた問い {answeredCount} / {totalCount}
+          </p>
+          {/* 上の数を、棒の長さでも見せる。読み上げは、上の数だけで足りる */}
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-[120px] overflow-hidden rounded-full bg-line max-sm:w-16"
+          >
+            <span
+              className="block h-full rounded-full bg-accent transition-[width]"
+              style={{ width: `${(answeredCount / totalCount) * 100}%` }}
+            />
+          </span>
+        </div>
 
-        <div className="flex min-h-12 flex-wrap items-center gap-x-[18px] gap-y-2">
+        <div className="flex min-h-12 flex-wrap items-center gap-x-[18px] gap-y-2 max-sm:w-full max-sm:justify-between">
           {step === "answering" && (
             <>
               <Note>
@@ -67,7 +81,8 @@ export function ActionBar({
             </>
           )}
           {step === "finished" && (
-            <p role="status" className="font-semibold">
+            <p role="status" className="flex items-center gap-2 font-semibold">
+              <LineIcon name="check" className="size-5 text-done" />
               {finishedMessage}
             </p>
           )}
@@ -91,7 +106,7 @@ function PrimaryButton(props: React.ComponentProps<"button">) {
   return (
     <button
       type="button"
-      className="h-12 cursor-pointer rounded-lg bg-accent px-7 font-semibold text-white disabled:cursor-default disabled:bg-disabled disabled:text-muted"
+      className="h-12 cursor-pointer rounded-lg bg-accent px-7 font-bold text-on-accent enabled:hover:brightness-108 disabled:cursor-default disabled:bg-line disabled:text-muted"
       {...props}
     />
   );

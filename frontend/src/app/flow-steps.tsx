@@ -8,7 +8,7 @@ const steps = [
 export function FlowSteps({ heading }: { heading: string }) {
   return (
     <>
-      <h2 className="mt-9 mb-4 font-semibold">{heading}</h2>
+      <h2 className="mt-12 mb-4 font-bold">{heading}</h2>
       <ol className="flex flex-wrap gap-x-7 gap-y-[18px]">
         {steps.map((step, index) => (
           <li
@@ -17,11 +17,11 @@ export function FlowSteps({ heading }: { heading: string }) {
           >
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-[17px] leading-none font-extrabold text-white"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-[17px] leading-none font-bold text-accent"
             >
               {index + 1}
             </span>
-            {step}
+            <span className="break-phrase">{step}</span>
           </li>
         ))}
       </ol>
