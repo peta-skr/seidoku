@@ -61,6 +61,8 @@ export type ArticleListItem = {
   source_url: string;
   /** 問いの数。問いがない記事は一覧に入らないので、1以上になる */
   question_count: number;
+  /** 記事のジャンル。カードの絵を選ぶのに使う。ジャンルを付ける前に登録した記事などでは null */
+  genre: string | null;
 };
 
 /** 問いがある記事の一覧を取る。新しく登録した順に並んでいる。1本もなければ、空の配列を返す。 */
