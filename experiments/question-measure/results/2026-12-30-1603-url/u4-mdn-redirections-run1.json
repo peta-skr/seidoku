@@ -1,0 +1,372 @@
+{
+  "id": "u4",
+  "slug": "mdn-redirections",
+  "run": 1,
+  "url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/Redirections",
+  "final_url": "https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/Redirections",
+  "title": "HTTP のリダイレクト - HTTP | MDN",
+  "content_chars": 6947,
+  "content_sha256": "3c78d30a9227b5ce0f37ac38f0fc9b99a0c747d2942e57ee3277fe48c9dace7f",
+  "started_at": "2026-12-30T16:03:28.8062713+09:00",
+  "elapsed_sec": 25.1799848,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXUyWcpebUgBKEq7gud9",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 9091,
+    "output_tokens": 2964,
+    "thinking_tokens": 929,
+    "usage": {
+      "input_tokens": 9091,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 2964,
+      "output_tokens_details": {
+        "thinking_tokens": 929
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "HTTP のリダイレクトには恒久的なものと一時的なものがある。検索エンジンなどのクローラーの振る舞いは両者でどう変わり、その違いは元の URL の位置づけとどう関係しているか。",
+        "key_points": [
+          "恒久的な場合、元の URL はもう使わないという意味になるため、クローラーは手持ちの URL を新しいものに書き換える。",
+          "一時的な場合、本来の場所が使えない間だけ別の場所へ案内する意味なので、検索エンジンは移動先の URL を登録しない。"
+        ],
+        "evidence": [
+          {
+            "quote": "これらのリダイレクトは、元の URL はもう使用されず、新しいものに置き換えるべきであることを示しています。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "検索エンジンのロボット、 RSS リーダー、および他のクローラーは、リソースの元の URL を更新します。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "正規の場所でレスポンスしたリソースにアクセスすることはできませんが、別の場所でアクセスできる場合があります。",
+            "heading": "一時リダイレクト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "検索エンジンのロボットは、新たな一時的 URL を記録しません。",
+            "heading": "一時リダイレクト",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "HTTP のリダイレクトには 301 と 302 があるのに、似た意味を持つ 308 と 307 が別に定義されたのはなぜか。POST などの GET 以外のリクエストをリダイレクトする場面を考えて説明せよ。",
+        "key_points": [
+          "301 や 302 では、仕様の意図に反して、転送時に GET 以外のメソッドを GET に変えてしまうクライアントがある。",
+          "308 と 307 は元のメソッドと本文を保つと定めることで、GET 以外を転送したときの動作を明確にする。"
+        ],
+        "evidence": [
+          {
+            "quote": "他のメソッドは GET に変更されるかもしれません。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "仕様書ではメソッドの変更を意図していませんが、メソッドを変更するユーザーエージェントが存在します。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "メソッドや本文は変更しません。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "308 が定義されたのは、 GET 以外のメソッドを使用するときの動作のあいまいさをなくすためです。",
+            "heading": "恒久リダイレクト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "メソッドと本文は変更しません。",
+            "heading": "一時リダイレクト",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "GET 以外のメソッドを使用するときの動作のあいまいさをなくすために、 307 が定義されました。",
+            "heading": "一時リダイレクト",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "ウェブページのリダイレクトを、HTTP レスポンス、HTML の <meta> 要素、読み込み中に実行される JavaScript の 3 つで同時に指定した場合、どの順に優先されるか。そうなる理由も説明せよ。",
+        "key_points": [
+          "最優先は HTTP で、ページの中身が送られてこなくても働くからである。",
+          "JavaScript は <meta> より先に働き、それは <meta> の転送がページの読み込みとスクリプトの実行が終わってから起きるためである。"
+        ],
+        "evidence": [
+          {
+            "quote": "HTTP リダイレクトが常に最初に動作します。 — 転送されるページがない場合でも存在するからです。",
+            "heading": "優先順位",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "少し意外ですが、JavaScript リダイレクトは HTML リダイレクトよりも先に実行されます。",
+            "heading": "優先順位",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "これは、<meta> リダイレクトはページが完全に読み込まれた後、つまりすべてのスクリプトが実行された後に現れるためです。",
+            "heading": "優先順位",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "ウェブサーバーが POST などの状態を変更するリクエストを処理した後、結果をそのままレスポンスとして返す場合と、303 で別のページへリダイレクトする場合とでは、ユーザーが再読み込みしたときに起きることがどう違うか。",
+        "key_points": [
+          "結果を直接返すと、再読み込みによって元のリクエストがもう一度送られてしまう。",
+          "303 で別ページへ移しておけば、再読み込みはそのページを表示し直すだけで、状態を変える操作は繰り返されない。"
+        ],
+        "evidence": [
+          {
+            "quote": "リクエストの結果としてレスポンスを返すだけである場合は、再読み込みボタンを押すことで (おそらく確認メッセージの後に)、リクエストを再送信します。",
+            "heading": "安全でないリクエストへの一時的なレスポンス",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "この場合、サーバーは正しい情報を持つ 303 (See Other) レスポンスを返すことができます。",
+            "heading": "安全でないリクエストへの一時的なレスポンス",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "一方、再読み込みボタンが押された場合はページを再表示するだけであり、安全でないリクエストを再実行しません。",
+            "heading": "安全でないリクエストへの一時的なレスポンス",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "Web",
+    "self_report": {
+      "unit_fit": "リダイレクトという一つの主題にまとまっており、範囲は適切だった。ただし種類、代替手段、使用例、サーバー設定、ループと話題が広く、中心は複数ある。",
+      "difficulties": "メソッドの扱いの根拠が表のセルにあり、引用が目安より短くなった。リダイレクトループの検出や内部リンクでの性能負担も候補だったが、数を絞るため外した。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 1347,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 1798,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 7038,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10804,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 16,
+    "quotes_exact": 16,
+    "quotes_loose": 16,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

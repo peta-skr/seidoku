@@ -1,0 +1,314 @@
+{
+  "id": "u5",
+  "slug": "git-protocols",
+  "run": 1,
+  "url": "https://git-scm.com/book/ja/v2/Git%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC-%E3%83%97%E3%83%AD%E3%83%88%E3%82%B3%E3%83%AB",
+  "final_url": "https://git-scm.com/book/ja/v2/Git%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BC-%E3%83%97%E3%83%AD%E3%83%88%E3%82%B3%E3%83%AB",
+  "title": "Git - プロトコル",
+  "content_chars": 8246,
+  "content_sha256": "9f8e26f2a4cedda604f6c6a880d2d463f7a863af67bfc429de77450bc3eb0dec",
+  "started_at": "2026-12-30T16:03:28.8578375+09:00",
+  "elapsed_sec": 14.1969484,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXUyX85vnoVotW3QapKb",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 10535,
+    "output_tokens": 1986,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 10535,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 1986,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "Gitのリモートリポジトリを、NFSなどの共有ファイルシステム上に置いてLocalプロトコルで使う方式は、ネットワーク越しのプロトコルを使う方式と比べて何を得て何を失うか。",
+        "key_points": [
+          "既にある共有環境やファイルの権限設定をそのまま使えるので、手軽にリポジトリを用意できる。",
+          "離れた場所にいるメンバーはリモートディスクのマウントが必要になり、アクセスが難しく遅くなりやすい。",
+          "利用者がリポジトリの内部ファイルを直接触れるため、誤った変更や削除による破損を防げない。"
+        ],
+        "evidence": [
+          {
+            "quote": "ファイルベースのリポジトリの利点は、シンプルであることと既存のファイルアクセス権やネットワークアクセスを流用できることです。",
+            "heading": "利点",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "自宅にいるときに自分のラップトップからプッシュしようとしたら、リモートディスクをマウントする必要があります。これはネットワーク越しのアクセスに比べて困難で遅くなるでしょう。",
+            "heading": "欠点",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "全ユーザーが接続先のディレクトリにシェルで自由にアクセスできるようになるため、Git 内部ファイルの変更・削除を防止することができないからです。仮にそういったことが起こると、リポジトリが破損してしまいます。",
+            "heading": "欠点",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Gitの転送プロトコルとしてSmart HTTPが広く使われるようになったのはなぜか。SSHプロトコルやGitプロトコル（git://）と比べて説明せよ。",
+        "key_points": [
+          "匿名での読み取りと、認証を経た書き込みを、1つのURLでまとめて提供できる。",
+          "ユーザー名とパスワードで認証できるため、利用者が鍵の生成や登録をしなくて済む。",
+          "一般的なプロトコルのポートで通信するので、企業のファイアウォールに遮断されにくい。"
+        ],
+        "evidence": [
+          {
+            "quote": "というのも、 git:// プロトコルが提供する匿名での読み込み機能と、SSH プロトコルが提供する認証・暗号化を経た書き込み機能の両方が、これひとつで実現できるからです。",
+            "heading": "Smart HTTP",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "いまでは、ひとつの URL で双方を実現できます。",
+            "heading": "Smart HTTP",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "それができれば、SSH 鍵を生成したり公開鍵をサーバーへアップロードしなくても、サーバーとやりとりできるからです。",
+            "heading": "利点",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "もうひとつの利点としてあげられるのは、HTTP が非常に一般的なプロトコルであるということです。たいていの企業のファイアウォールはこのポートを通すように設定されています。",
+            "heading": "利点",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "GitリポジトリをSSHプロトコルだけで提供している場合、社内限定のプロジェクトからオープンソースとして一般公開するプロジェクトに変わると、どんな問題が起き、どう対処する必要があるか。",
+        "key_points": [
+          "読み取るだけの人にもサーバーへのアクセス権限が必要なので、不特定多数に匿名で公開できない。",
+          "書き込み用のSSHは残しつつ、読み取り用に別のプロトコルを併せて用意する必要がある。"
+        ],
+        "evidence": [
+          {
+            "quote": "たとえ読み込み専用であっても、リポジトリにアクセスするには SSH 越しでのマシンへのアクセス権限が必要となります。つまり、オープンソースのプロジェクトにとっては SSH はあまりうれしくありません。",
+            "heading": "欠点",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "あなたのプロジェクトに読み込み専用の匿名アクセスを許可しつつ自分は SSH を使いたい場合は、リポジトリへのプッシュ用に SSH を用意するのとは別にプル用の環境として別のプロトコルを提供する必要があります。",
+            "heading": "欠点",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Gitプロトコル（git://）は、SSHプロトコルと似た転送の仕組みを使いながら、なぜより高速なのか。また、その代わりにどんな制約を受けるか。",
+        "key_points": [
+          "通信の暗号化や利用者の認証にかかる処理を省いているため、その分速い。",
+          "プッシュを許すとURLを知る誰もが書き込めてしまうので、実質的に読み取り専用でしか使えない。"
+        ],
+        "evidence": [
+          {
+            "quote": "このプロトコルは SSH プロトコルと同様のデータ転送メカニズムを使いますが、暗号化と認証のオーバーヘッドがないのでより高速です。",
+            "heading": "利点",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "しかし認証がないということは、その URL を知ってさえいればインターネット上の誰もがプロジェクトにプッシュできるということになります。",
+            "heading": "Git プロトコル",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "しかし、一般に、このプロトコルでプッシュさせることはありません。",
+            "heading": "Git プロトコル",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "Git",
+    "self_report": {
+      "unit_fit": "4つのプロトコルの利点と欠点を比べる記事で、範囲は適切だった。中心が複数あるため、プロトコルごとに1問ずつの計4問にした。",
+      "difficulties": "「利点」「欠点」という同名の見出しが複数あり、headingだけではどのプロトコルの節か区別できない。また、SSHの問いでは「一般公開」という条件が答えの手がかりになりすぎないか迷った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 5841,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10036,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 17599,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 18964,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 12,
+    "quotes_exact": 12,
+    "quotes_loose": 12,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

@@ -1,0 +1,347 @@
+{
+  "id": "u1",
+  "slug": "mdn-same-origin-policy",
+  "run": 2,
+  "url": "https://developer.mozilla.org/ja/docs/Web/Security/Same-origin_policy",
+  "final_url": "https://developer.mozilla.org/ja/docs/Web/Security/Defenses/Same-origin_policy",
+  "title": "同一オリジンポリシー - セキュリティ | MDN",
+  "content_chars": 5864,
+  "content_sha256": "b5d27c5e20948e159ecf3fe78514604b0f928a772e1877924fc2e8b67a794a2b",
+  "started_at": "2026-12-30T16:03:43.7745286+09:00",
+  "elapsed_sec": 15.2922438,
+  "sent": {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CiXUzbwpohkxHrPXFNKES",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 8076,
+    "output_tokens": 2179,
+    "thinking_tokens": 0,
+    "usage": {
+      "input_tokens": 8076,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 2179,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "ブラウザーの同一オリジンポリシーにおいて、about:blank や javascript: の URL から実行されたスクリプトが、開いた側の文書のオリジンを引き継ぐのはなぜか。また、data: の URL の場合は扱いがどう変わるか。",
+        "key_points": [
+          "about:blank や javascript: の URL 自体には、どのサーバー由来かを示す情報がないから。",
+          "data: の URL では引き継ぎが起きず、新しい空のセキュリティコンテキストが作られる。"
+        ],
+        "evidence": [
+          {
+            "quote": "about:blank や javascript: の URL のページから実行されたスクリプトは、その URL にオリジンのサーバーについての情報が明示的に含まれていないため、その URL を開いた文書のオリジンを継承します。",
+            "heading": "オリジンの継承",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "data: の URL は新しく、空のセキュリティコンテキストを生成します。",
+            "heading": "オリジンの継承",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "document.domain を使ってサブドメインと親ドメインのページを互いにアクセスさせようとするとき、片方のページだけで設定してもうまくいかないのはなぜか。また、この方法が非推奨とされるのはなぜか。",
+        "key_points": [
+          "設定した側だけポート番号が null になり、ポートの検査で相手と一致しなくなるから。",
+          "同一オリジンポリシーによる保護が弱まるから。",
+          "オリジンの仕組みが複雑になり、ブラウザー間の互換性の問題やセキュリティ上の不具合を招くから。"
+        ],
+        "evidence": [
+          {
+            "quote": "同一オリジンポリシーによるセキュリティ保護を弱め、ブラウザーのオリジンモデルを複雑にして、相互運用性の問題やセキュリティバグを引き起こすためです。",
+            "heading": "オリジンの変更",
+            "supports": [
+              2,
+              3
+            ]
+          },
+          {
+            "quote": "document.domain を呼び出すと、 document.domain = document.domain の場合も含め、ポート番号が null で上書きされます。",
+            "heading": "オリジンの変更",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "双方のポートが null になるように、双方で設定しなければなりません。",
+            "heading": "オリジンの変更",
+            "supports": [
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "body": "ブラウザーの同一オリジンポリシーは、異なるオリジンに対する「書き込み」「埋め込み」「読み込み」をそれぞれどう扱うか。また、異なるオリジンからの読み込みを防ぎたいとき、リソースの埋め込みまで抑止する必要があるのはなぜか。",
+        "key_points": [
+          "リンクやフォーム送信などの書き込みと、リソースの埋め込みは、おおむね許される。",
+          "読み込みは原則として許されない。",
+          "埋め込まれたリソースからは、画像の寸法やスクリプトの動作などの情報が読み取れてしまうから。"
+        ],
+        "evidence": [
+          {
+            "quote": "異なるオリジンへの書き込みは、概して許可されます。",
+            "heading": "異なるオリジンへのネットワークアクセス",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "異なるオリジンの埋め込みは、概して許可されます。",
+            "heading": "異なるオリジンへのネットワークアクセス",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "異なるオリジンからの読み込みは一般に許可されませんが、埋め込みによって読み取り権限がしばしば漏れてしまいます。",
+            "heading": "異なるオリジンへのネットワークアクセス",
+            "supports": [
+              2,
+              3
+            ]
+          },
+          {
+            "quote": "例えば埋め込み画像の幅や高さ、埋め込みスクリプトの動作内容、あるいは埋め込みリソースでアクセス可能なものを読み取ることができます。",
+            "heading": "異なるオリジンへのネットワークアクセス",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "リソースの埋め込まれると情報が漏えいする場合があるため、多くの場合は埋め込みの抑止が必要になります。",
+            "heading": "異なるオリジンへのアクセスをブロックする方法",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "ブラウザーに保存されるデータのうち、ウェブストレージや IndexedDB と Cookie とでは、アクセスできる範囲の区切り方がどう違うか。また、https 接続だけを使うサイトでも、読み取った Cookie を安全に設定されたものと信頼しきれないのはなぜか。",
+        "key_points": [
+          "ウェブストレージや IndexedDB はオリジンごとに分離され、別オリジンのスクリプトからは読み書きできない。",
+          "Cookie はドメインを基準とし、public suffix でない限り親ドメイン向けにも設定できる。",
+          "Cookie は読み取り時に設定元が分からず、安全でない接続で設定された可能性が残るから。"
+        ],
+        "evidence": [
+          {
+            "quote": "それぞれのオリジンが個別にストレージを持ち、あるオリジンの JavaScript から別のオリジンに属するストレージを読み書きすることはできません。",
+            "heading": "オリジンをまたいだデータストレージアクセス",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "ページは自身のドメインまたは任意の親ドメイン (親ドメインが public suffix ではない場合に限る) 用の Cookie を設定できます。",
+            "heading": "オリジンをまたいだデータストレージアクセス",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Cookie を読み取るとき、Cookie を設定した場所から知ることはできません。",
+            "heading": "オリジンをまたいだデータストレージアクセス",
+            "supports": [
+              3
+            ]
+          },
+          {
+            "quote": "安全な https 接続のみ使用していたとしても、参照している Cookie は安全でない接続を通じて設定された可能性があります。",
+            "heading": "オリジンをまたいだデータストレージアクセス",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "セキュリティ",
+    "self_report": {
+      "unit_fit": "同一オリジンポリシーという一つの主題にまとまっており、範囲としては適切だった。ただし、オリジンの定義、変更、ネットワークアクセス、ストレージと中心が複数あるため、4問に分けた。",
+      "difficulties": "リファレンス的な記事で理由の説明が少なく、許可される API の一覧などは細部とみなして問いから外した。1つの問いに2つの問いかけを含める形が多くなり、簡潔さとの両立に迷った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 1096,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2854,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 5928,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 11658,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 14,
+    "quotes_exact": 14,
+    "quotes_loose": 14,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

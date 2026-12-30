@@ -120,7 +120,7 @@ SM-2 の自作ではなく、FSRS のライブラリ（go-fsrs）を使う。決
 | [`backend/internal/article/service.go`](backend/internal/article/service.go) | URL から記事を登録する流れ。登録済みかを探し、なければ取得して登録する。まだ問いを作っていない記事なら、問いも作る。同じ URL がほぼ同時に来ても、記事は1つになる。登録した記事の一覧と、1本ずつの読み出しも、ここにある |
 | [`backend/internal/httpapi`](backend/internal/httpapi/article.go) | HTTP の入り口。失敗は、種類ごとに決めたステータス、`code`、利用者に見せる文で返す |
 | [`backend/internal/question/claude.go`](backend/internal/question/claude.go) | Claude の API を呼んで、問いの候補を受け取る。[プロンプト](backend/internal/question/prompt.md)と[スキーマ](backend/internal/question/schema.json)はファイルに置き、ビルドのときに取り込む。失敗は、記事に理由を残すかどうかを決められるように、種類で返す |
-| [`backend/internal/question/verify.go`](backend/internal/question/verify.go) | 問いの候補を検証する。形の決まりから外れた問いと、根拠の引用が本文に一字一句同じ形でない問いを捨て、残りを本文の順に並べる。2問に届かなければ、作れなかった理由を返す |
+| [`backend/internal/question/verify.go`](backend/internal/question/verify.go) | 問いの候補を検証する。形の決まりから外れた問い、URL かメールアドレスが入った問い、根拠の引用が本文に一字一句同じ形でない問いを捨て、残りを本文の順に並べる。2問に届かなければ、作れなかった理由を返す |
 | [`backend/internal/question/save.go`](backend/internal/question/save.go) | 検証を通った問いを、1つのトランザクションで保存する。作れなかったときは、記事に理由を残す。同じ記事に二度書こうとしたときは、先に書いたほうを残す |
 | [`backend/internal/question/make.go`](backend/internal/question/make.go) | 生成、検証、保存をつなぐ。長すぎる本文では LLM を呼ばない。やり直せば通るかもしれない失敗では、記事に何も残さない |
 | [`backend/internal/question/reader.go`](backend/internal/question/reader.go) | 保存した問いを読む。読む前に見せる問いと、答えになる要点と根拠を、別々に返す |
