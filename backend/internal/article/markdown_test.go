@@ -159,6 +159,33 @@ var toMarkdownTests = []struct {
 		want:  "HTML では &lt; と書くと < になる",
 	},
 
+	// 改行しない空白（&nbsp;）。見た目がふつうの空白と同じなので、want にはふつうの空白だけを書く
+	{
+		name:  "文の途中の改行しない空白は、ふつうの空白になる",
+		input: `<p>without making any timing assumptions&nbsp;[12].</p>`,
+		want:  "without making any timing assumptions [12].",
+	},
+	{
+		name:  "改行しない空白とふつうの空白が並んでいたら、空白1つになる",
+		input: `<p>for a period of time.&nbsp; Retries &nbsp;allow clients</p>`,
+		want:  "for a period of time. Retries allow clients",
+	},
+	{
+		name:  "コードブロックの改行しない空白は、数を変えずにふつうの空白になる",
+		input: "<pre><code>if ok {\n&nbsp;&nbsp;&nbsp;&nbsp;run()\n}</code></pre>",
+		want:  "```\nif ok {\n    run()\n}\n```",
+	},
+	{
+		name:  "図のaltの中の改行しない空白も、ふつうの空白になる",
+		input: `<p><img src="a.png" alt="Figure&nbsp;1"></p>`,
+		want:  "[図: Figure 1]",
+	},
+	{
+		name:  "改行しない空白だけの段落は消える",
+		input: `<p>前の段落</p><p>&nbsp;</p><p>次の段落</p>`,
+		want:  "前の段落\n\n次の段落",
+	},
+
 	// 複数入りの文章
 	{
 		name: "見出し・段落・図・箇条書き・コードブロックが続く文章",
