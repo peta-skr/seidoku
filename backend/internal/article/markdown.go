@@ -17,21 +17,46 @@ var markdownConverter = newMarkdownConverter()
 
 // toMarkdown は本文の HTML を、問いの生成に渡す Markdown 風の文字列にする。
 // 見出し・箇条書き・表・コードブロックは Markdown の形で残し、リンクや太字などの飾りは文字だけにする。
+// 改行しない空白（&nbsp;）は、ふつうの空白にする。
 //
 // node が nil のときはエラーを返す。go-readability が本文を見つけられなかったときに nil になるが、
 // それを「本文が見つからなかった」理由に変えるのは呼ぶ側の役目で、ここでのエラーは呼ぶ側が確かめ忘れたときのため。
-// 変換の途中で node の木を書き換える（不要な要素を消し、空白をまとめる）ので、呼んだあとの node は使わないこと。
+// 変換の途中で node の木を書き換える（不要な要素を消し、空白を直してまとめる）ので、呼んだあとの node は使わないこと。
 func toMarkdown(node *html.Node) (string, error) {
 	// ライブラリに nil を渡すと panic するので、渡す前に止める
 	if node == nil {
 		return "", errors.New("toMarkdown: node が nil")
 	}
 
+	replaceNoBreakSpaces(node)
+
 	md, err := markdownConverter.ConvertNode(node)
 	if err != nil {
 		return "", err
 	}
 	return string(md), nil
+}
+
+// noBreakSpace は、改行しない空白（HTML の &nbsp;）。見た目はふつうの空白と同じだが、別の文字。
+const noBreakSpace = "\u00A0"
+
+// replaceNoBreakSpaces は、node の中の文字と属性の値にある改行しない空白を、ふつうの空白に置き換える。
+//
+// LLM は、本文を引用するときに、改行しない空白をふつうの空白に変えて写すことがある。
+// 引用は本文と一字一句で照合するので、本文に残しておくと、正しい引用でも合わなくなる。
+//
+// 変換した後の文字列ではなく、変換する前の木を直す。ふつうの空白と並んでいるときに、
+// ライブラリが空白を1つにまとめる処理に、いっしょに乗せるため。
+func replaceNoBreakSpaces(node *html.Node) {
+	for n := range node.Descendants() {
+		if n.Type == html.TextNode {
+			n.Data = strings.ReplaceAll(n.Data, noBreakSpace, " ")
+		}
+		// 図の alt と数式の alttext は、属性の値が本文に出る
+		for i := range n.Attr {
+			n.Attr[i].Val = strings.ReplaceAll(n.Attr[i].Val, noBreakSpace, " ")
+		}
+	}
 }
 
 func newMarkdownConverter() *converter.Converter {
