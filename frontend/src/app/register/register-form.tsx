@@ -47,12 +47,12 @@ export function RegisterForm() {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           readOnly={working}
-          className="h-[52px] min-w-0 flex-[1_1_300px] rounded-lg border border-field px-4"
+          className="h-[52px] min-w-0 flex-[1_1_300px] rounded-lg border border-edge bg-field px-4"
         />
         <button
           type="submit"
           disabled={working}
-          className="h-[52px] cursor-pointer rounded-lg bg-accent px-[30px] font-semibold text-white disabled:cursor-default disabled:bg-disabled disabled:text-muted"
+          className="h-[52px] cursor-pointer rounded-lg bg-accent px-[30px] font-bold text-on-accent enabled:hover:brightness-108 disabled:cursor-default disabled:bg-line disabled:text-muted"
         >
           登録する
         </button>

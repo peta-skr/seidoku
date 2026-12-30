@@ -1,15 +1,63 @@
 @import "tailwindcss";
 
-/* 画面で使う色と書体。ここに書いた名前が、bg-accent や text-muted のようなクラスになる */
-@theme inline {
-  --font-sans: var(--font-murecho), "Hiragino Sans", "Noto Sans JP", sans-serif;
+/* dark: を付けたクラスが効く条件。ボタンで選んだ色があればそれに、なければ OS の設定に従う */
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
 
-  --color-ink: #14161f; /* 本文 */
-  --color-muted: #555b6e; /* 補足の文 */
-  --color-accent: #2138c9; /* ボタン、番号、リンク */
-  --color-marker: #ffe45c; /* 根拠に引く蛍光ペン */
-  --color-line: #d5d8e2; /* 区切りの線 */
-  --color-field: #858b9e; /* 入力欄の枠 */
-  --color-disabled: #e6e8ef; /* 押せないボタン */
-  --color-danger: #b3201a; /* エラーの文 */
+@theme inline {
+  --font-sans: var(--font-noto-sans-jp), "Hiragino Sans", "Yu Gothic UI", sans-serif;
+}
+
+/* 画面で使う色。ここに書いた名前が、bg-accent や text-muted のようなクラスになる。
+   light-dark() の左が明るい画面、右が暗い画面の色 */
+@theme {
+  --color-page: light-dark(#f6f6fb, #111319); /* 画面の地 */
+  --color-panel: light-dark(#ffffff, #181b24); /* カードと、下の帯の地 */
+  --color-field: light-dark(#ffffff, #0d0f15); /* 入力欄の地 */
+  --color-ink: light-dark(#1b1c28, #f1f1f8); /* 本文 */
+  --color-muted: light-dark(#5a5f72, #a1a6b7); /* 補足の文 */
+  --color-line: light-dark(#dcdde8, #313440); /* 区切りの線、押せないボタン */
+  --color-edge: light-dark(#8b8fa5, #656a80); /* 入力欄の枠 */
+  --color-accent: light-dark(#6246d6, #b2a0ff); /* ボタン、番号、リンク */
+  --color-on-accent: light-dark(#ffffff, #1d143a); /* accent の上に置く文字 */
+  --color-soft: light-dark(#ebe7ff, #2c293f); /* 薄い accent */
+  --color-marker: light-dark(#e0d8ff, #4d436e); /* 根拠に引く蛍光ペン */
+  --color-done: light-dark(#0b7355, #6bdaba); /* 読み終えた印 */
+  --color-danger: light-dark(#b3201a, #ff9d94); /* エラーの文 */
+}
+
+/* light-dark() が左右のどちらを使うかは、color-scheme で決まる */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* 言葉の途中で折り返さない。見出しと短い文に使う。使えないブラウザでは、ふつうに折り返す */
+@utility break-phrase {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}
+
+@layer base {
+  h1,
+  h2 {
+    @apply break-phrase;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+  }
 }
