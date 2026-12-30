@@ -136,7 +136,7 @@ func messageResponseWithoutText(t *testing.T, stopReason string) string {
 }
 
 // messageResponseOf は、content に渡したブロックをそのまま入れた応答を作る。
-// テストからは messageResponse か messageResponseWithoutText を使う。
+// ふつうは messageResponse か messageResponseWithoutText を使う。ブロックの並びを確かめるテストだけ、直接使う。
 func messageResponseOf(t *testing.T, content []map[string]any, stopReason string) string {
 	t.Helper()
 
@@ -237,6 +237,24 @@ func TestGenerate(t *testing.T) {
 		}
 	})
 
+	t.Run("text のブロックが2つあれば、最後のブロックを読む", func(t *testing.T) {
+		// 1つ目は書きかけの JSON。こちらを読むと、JSON として読めずに失敗する
+		g := newTestGenerator(t, http.StatusOK, messageResponseOf(t, []map[string]any{
+			{"type": "text", "text": `{"questions": [{"body": "バッファの`},
+			{"type": "thinking", "thinking": "", "signature": "sig_test"},
+			{"type": "text", "text": llmOutputJSON},
+		}, "end_turn"))
+
+		got, err := g.Generate(t.Context(), generateTestTitle, generateTestContent)
+		if err != nil {
+			t.Fatalf("Generate: %v", err)
+		}
+
+		if !reflect.DeepEqual(got, llmOutputWant) {
+			t.Errorf("Generate の結果が違う\n got: %s\nwant: %s", indentJSON(t, got), indentJSON(t, llmOutputWant))
+		}
+	})
+
 	tests := []struct {
 		name     string
 		status   int
@@ -249,6 +267,10 @@ func TestGenerate(t *testing.T) {
 		{"JSON として読めない", http.StatusOK, messageResponse(t, `これは JSON ではありません`, "end_turn"), GenerateInvalidOutput},
 		{"text のブロックがない", http.StatusOK, messageResponseWithoutText(t, "end_turn"), GenerateInvalidOutput},
 		{"知らない終わり方", http.StatusOK, messageResponse(t, llmOutputJSON, "pause_turn"), GenerateInvalidOutput},
+
+		// 返事がスキーマに合わなかった。もう一度送れば通ることがあるので、つながらないときと同じ種類にする。
+		// 中身が JSON として読めても使わないことを確かめるため、正しい JSON を入れておく
+		{"返事がスキーマに合わなかった", http.StatusOK, messageResponse(t, llmOutputJSON, "schema_enforcement_failed"), GenerateUnavailable},
 
 		// API が失敗のステータスを返した。こちらを直さないと通らないもの
 		{"400 要求の形の誤り", http.StatusBadRequest, apiErrorBody, GenerateRequestRejected},

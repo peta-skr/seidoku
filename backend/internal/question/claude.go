@@ -29,7 +29,7 @@ type ClaudeGenerator struct {
 }
 
 const (
-	defaultModel = "claude-opus-5-5"
+	defaultModel = "claude-opus-5-6"
 	// defaultOutputLimit は出力の上限（トークン数）。モデルが考える分（thinking）もこの中に入る。
 	// 本物の API で測って決めた。測った中でいちばん多かった回（6312 トークン）の、約2.5倍にあたる。
 	// くわしい理由は docs/adr/0003-question-generation-llm.md にある
@@ -41,6 +41,10 @@ const (
 	// 本物の API で測って決めた。測った中でいちばん遅かった回（53秒）の、約2倍にあたる
 	defaultTimeLimit = 120 * time.Second
 )
+
+// stopReasonSchemaEnforcementFailed は、返事がスキーマに合わなかったときの stop_reason。
+// 今使っている版の SDK には、この値の定数がない
+const stopReasonSchemaEnforcementFailed anthropic.StopReason = "schema_enforcement_failed"
 
 // NewClaudeGenerator は既定の設定（モデルは defaultModel）の ClaudeGenerator を作る。
 // client は呼ぶ側が作って渡す。テストでは、偽の API サーバーに向けた client を渡す。
@@ -115,6 +119,14 @@ func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (
 		return LLMResult{}, &GenerateError{Kind: GenerateTruncated}
 	case anthropic.StopReasonRefusal:
 		return LLMResult{}, &GenerateError{Kind: GenerateRefused}
+	case stopReasonSchemaEnforcementFailed:
+		// 返事がスキーマに合わなかった。中身は空か、途中で切れていることがあるので、読まずに捨てる。
+		// 要求は正しく、もう一度送れば通ることがあるので、つながらないときと同じ種類にする。
+		// 続けて起きたときにログで探せるように、終わり方を原因として入れる
+		return LLMResult{}, &GenerateError{
+			Kind: GenerateUnavailable,
+			Err:  fmt.Errorf("stop_reason %q", res.StopReason),
+		}
 	default:
 		// どの終わり方だったかをログで読めるように、原因として入れる
 		return LLMResult{}, &GenerateError{
@@ -123,17 +135,16 @@ func (g *ClaudeGenerator) Generate(ctx context.Context, title, content string) (
 		}
 	}
 
-	// text のブロックを探す
+	// JSON は、最後の text のブロックから読む。前のブロックには、書きかけの JSON が入ることがあるため
 	var text string
 
 	for _, block := range res.Content {
 		if block.Type == "text" {
 			text = block.Text
-			break
 		}
 	}
 
-	// text のブロックがない場合と、ブロックはあるが中身が空の場合を、まとめて見る。
+	// text のブロックがない場合と、最後のブロックの中身が空の場合を、まとめて見る。
 	// どちらも読める中身がないので、同じ失敗にする
 	if text == "" {
 		return LLMResult{}, &GenerateError{
