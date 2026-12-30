@@ -7,11 +7,13 @@ import (
 )
 
 // 検証のテストで使うデータ。テストケースの一覧は Issue #25 にある。
+// 31〜45 は、URL とメールアドレスの検査の分で、Issue #20 の一覧の 1〜15 にあたる。
 // verifyCountInputs には、入力と期待値がある。verifyBrokenQuestions には、入力と、捨てる理由の種類がある。
 
 // verifyTestContent は、検証に渡す記事の本文。
 // 下の問いの引用と見出しは、どれもこの本文に、一字一句同じ形である。
 // 「値の渡し方」は、# の行ではない見出し（元の記事では太字の1行）。
+// 最後の文の URL は、引用にだけ URL がある問い（37）で使う。
 const verifyTestContent = "# Go の context\n\n" +
 	"## 止める合図\n\n" +
 	"context は、止める合図を関数の呼び出しをまたいで伝えます。" +
@@ -21,7 +23,8 @@ const verifyTestContent = "# Go の context\n\n" +
 	"作った直後に defer cancel() と書いておけば、呼び忘れません。\n\n" +
 	"値の渡し方\n\n" +
 	"context に入れるのは、リクエストごとに決まる値だけにします。" +
-	"関数の動きを変える値は、引数で渡します。\n"
+	"関数の動きを変える値は、引数で渡します。" +
+	"詳しくは https://go.dev/blog/context にあります。\n"
 
 // verifyTestLLMReason は、LLM が返した「作れなかった理由」。
 const verifyTestLLMReason = "記事が短く、問いにできる題材が1つしかありませんでした。"
@@ -93,12 +96,12 @@ var (
 	}
 )
 
-// verifyBrokenQuestions は、形の確認で捨てるはずの問い（一覧の 11〜14、21〜26）。
+// verifyBrokenQuestions は、形の確認で捨てるはずの問い（一覧の 11〜14、21〜26、31〜36、42〜44）。
 // どれも、verifyQuestionA の1か所だけを、形から外したもの。引用は本文にあるままなので、
 // 捨てられたなら、理由は形にある（空にした引用だけは別）。
 //
 // 空文字と空白だけの2通りがあるケース（21〜23）は、行を2つに分けてある。
-// want は、Issue #25 の「理由の種類」の表の写し。
+// want は、Issue #25 の「理由の種類」の表の写し。31 からあとの理由は、Issue #20 で決めたもの。
 var verifyBrokenQuestions = []struct {
 	name     string
 	want     DiscardReason // 捨てる理由の種類
@@ -195,6 +198,119 @@ var verifyBrokenQuestions = []struct {
 		want: DiscardSupportsDuplicated,
 		question: changedQuestion(verifyQuestionA, func(q *Question) {
 			q.Evidence[0].Supports = []int{1, 1}
+		}),
+	},
+	{
+		name: "31 問いの文に https://example.com/gift がある",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に https://example.com/gift がある"
+		}),
+	},
+	{
+		name: "32 要点の1つに http://example.com がある",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.KeyPoints[1] = "要点に http://example.com がある"
+		}),
+	},
+	{
+		name: "33 www.example.com がある",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に www.example.com がある"
+		}),
+	},
+	{
+		name: "34 大文字の HTTPS://EXAMPLE.COM がある",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に HTTPS://EXAMPLE.COM がある"
+		}),
+	},
+	{
+		name: "35 URL の前後に空白がない",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "詳しくはhttps://example.comへ"
+		}),
+	},
+	{
+		name: "36 win@example.com がある",
+		want: DiscardEmailFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に win@example.com がある"
+		}),
+	},
+	{
+		name: "42 要点の1つに win@example.com がある",
+		want: DiscardEmailFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.KeyPoints[1] = "要点に win@example.com がある"
+		}),
+	},
+	{
+		name: "43 http://localhost:8080 がある（ドットのない名前）",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に http://localhost:8080 がある"
+		}),
+	},
+	{
+		name: "44 http://192.0.2.1/gift がある（IP アドレス）",
+		want: DiscardURLFound,
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "問いの文に http://192.0.2.1/gift がある"
+		}),
+	},
+}
+
+// verifyKeptQuestions は、URL やメールアドレスに似たものがあっても、残すはずの問い（一覧の 37〜41、45）。
+// どれも、verifyQuestionA の1か所だけを変えたもの。
+var verifyKeptQuestions = []struct {
+	name     string
+	question Question
+}{
+	{
+		// 引用は、本文と一字一句同じでなければならないので、URL があっても調べない
+		name: "37 引用にだけ URL がある",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Evidence = append(q.Evidence, Evidence{
+				Quote:    "詳しくは https://go.dev/blog/context にあります。",
+				Heading:  "値の渡し方",
+				Supports: []int{1},
+			})
+		}),
+	},
+	{
+		name: "38 http:// と https:// に続きがない",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "http:// と https:// の違いは何か"
+		}),
+	},
+	{
+		name: "39 ASP.NET や example.com がある（名前だけ）",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "ASP.NET のアプリを example.com で動かすのはなぜか"
+		}),
+	},
+	{
+		name: "40 HTML のタグがある",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "<button> を使うのはなぜか"
+		}),
+	},
+	{
+		name: "41 @Override がある（@ だけ）",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "@Override を付けるのはなぜか"
+		}),
+	},
+	{
+		// 「://」のすぐあとが空白でなくても、日本語なら、続きがあるとはみなさない
+		name: "45 http:// と https:// に、空白なしで日本語が続く",
+		question: changedQuestion(verifyQuestionA, func(q *Question) {
+			q.Body = "http://とhttps://の違いは何か"
 		}),
 	},
 }
@@ -328,6 +444,24 @@ func TestVerifyBrokenQuestions(t *testing.T) {
 				Discarded: []DiscardedQuestion{
 					{Index: 1, Body: tt.question.Body, Reason: tt.want},
 				},
+			}
+
+			got := Verify(input, verifyTestContent)
+
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("Verify: %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestVerifyKeptQuestions は、残すはずの問いが、中身を変えずに残ることを確かめる。
+func TestVerifyKeptQuestions(t *testing.T) {
+	for _, tt := range verifyKeptQuestions {
+		t.Run(tt.name, func(t *testing.T) {
+			input := LLMResult{Questions: []Question{tt.question, verifyQuestionB}}
+			want := VerifyResult{
+				Questions: []VerifiedQuestion{VerifiedQuestion(tt.question), VerifiedQuestion(verifyQuestionB)},
 			}
 
 			got := Verify(input, verifyTestContent)
