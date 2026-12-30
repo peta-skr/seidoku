@@ -16,6 +16,7 @@ SELECT
       a.id
     , a.title
     , a.source_url
+    , a.genre
     , count(*) AS question_count
 FROM
     articles a
@@ -33,10 +34,11 @@ type ListArticlesWithQuestionsRow struct {
 	ID            pgtype.UUID
 	Title         string
 	SourceUrl     string
+	Genre         pgtype.Text
 	QuestionCount int64
 }
 
-// 問いがある記事を、問いの数を付けて、新しく登録した順に返す。
+// 問いがある記事を、ジャンルと問いの数を付けて、新しく登録した順に返す。ジャンルがまだない記事では、genre が NULL になる。
 //
 // 問いと INNER JOIN するので、問いが1つもない記事（まだ作っていない、作れなかった）は返らない。
 //
@@ -55,6 +57,7 @@ func (q *Queries) ListArticlesWithQuestions(ctx context.Context) ([]ListArticles
 			&i.ID,
 			&i.Title,
 			&i.SourceUrl,
+			&i.Genre,
 			&i.QuestionCount,
 		); err != nil {
 			return nil, err

@@ -29,7 +29,7 @@ func serveList(service *fakeArticleService) *httptest.ResponseRecorder {
 // List が、記事の一覧を、決めた形の応答に直すことを確かめる。
 func TestList(t *testing.T) {
 
-	t.Run("1 記事を、渡された順に、ID、題、元の記事の URL、問いの数つきで返す", func(t *testing.T) {
+	t.Run("1 記事を、渡された順に、ID、題、元の記事の URL、問いの数、ジャンルつきで返す", func(t *testing.T) {
 		items := []article.ListItem{
 			{
 				ID:    "0193b3c4-0000-7000-8000-000000000002",
@@ -37,12 +37,15 @@ func TestList(t *testing.T) {
 				// 整える前の形（www. あり、末尾の / あり）のまま返ることを見る
 				SourceURL:     "https://www.example.com/articles/close-channel/",
 				QuestionCount: 2,
+				// ジャンルがまだ付いていない記事。応答では null になることを見る
+				Genre: "",
 			},
 			{
 				ID:            "0193b3c4-0000-7000-8000-000000000001",
 				Title:         "Go の context を読む",
 				SourceURL:     "https://example.com/articles/go-context",
 				QuestionCount: 3,
+				Genre:         "Go",
 			},
 		}
 
@@ -58,12 +61,14 @@ func TestList(t *testing.T) {
 					"title":          "チャネルの閉じ方",
 					"source_url":     "https://www.example.com/articles/close-channel/",
 					"question_count": float64(2),
+					"genre":          nil,
 				},
 				map[string]any{
 					"id":             "0193b3c4-0000-7000-8000-000000000001",
 					"title":          "Go の context を読む",
 					"source_url":     "https://example.com/articles/go-context",
 					"question_count": float64(3),
+					"genre":          "Go",
 				},
 			},
 		}

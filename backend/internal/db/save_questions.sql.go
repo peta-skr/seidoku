@@ -128,24 +128,27 @@ UPDATE articles
 SET
       questions_generated_at = now()
     , questions_failure_reason = $1
+    , genre = $2
 WHERE
-    id = $2
+    id = $3
     AND questions_generated_at IS NULL
 `
 
 type MarkQuestionsGeneratedParams struct {
 	FailureReason pgtype.Text
+	Genre         pgtype.Text
 	ID            pgtype.UUID
 }
 
 // 記事に「問いを作った日時」を入れる。問いを作れなかったときは、理由も一緒に入れる（作れたときは NULL を渡す）。
+// 問いを作れたときは、ジャンルも一緒に入れる（決まらなかったときは NULL を渡す）。
 // 日時がもう入っている記事には、何も入れない。入った行の数（1 か 0）を返す。
 // 0 のときは、日時がもう入っているか、記事がないかのどちらか。呼ぶ側が ArticleExists で見分ける。
 //
 // 同じ記事に同時に2つ来ても、あとから来たほうは、先のほうが終わるまでこの UPDATE で待つ。
 // 先のほうがコミットすると、日時が入った行を見て 0 を返す。
 func (q *Queries) MarkQuestionsGenerated(ctx context.Context, arg MarkQuestionsGeneratedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markQuestionsGenerated, arg.FailureReason, arg.ID)
+	result, err := q.db.Exec(ctx, markQuestionsGenerated, arg.FailureReason, arg.Genre, arg.ID)
 	if err != nil {
 		return 0, err
 	}

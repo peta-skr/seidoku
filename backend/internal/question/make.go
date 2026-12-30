@@ -38,7 +38,7 @@ func NewMaker(g Generator, p *pgxpool.Pool) *Maker {
 // Make は、articleID の記事の問いを、title と content から作って保存する。
 //
 // 記事に結果が残ったら、nil を返す。結果は、次のどちらか。
-//   - 問いを作れた：検証を通った問いを保存する
+//   - 問いを作れた：検証を通った問いと、記事のジャンルを保存する。LLM が一覧にないジャンルを返したときは、問いだけを保存する
 //   - 問いを作れなかった：理由を記事に残す。本文が maxContentChars を超えた、モデルが返事を断った、
 //     検証を通った問いが minQuestions に届かなかった、の3つ
 //
@@ -80,5 +80,11 @@ func (m *Maker) Make(ctx context.Context, articleID, title, content string) erro
 		return SaveFailureReason(ctx, m.pool, articleID, verifyResult.FailureReason)
 	}
 
-	return SaveQuestions(ctx, m.pool, articleID, verifyResult.Questions)
+	// ジャンルは、カードの絵を選ぶためのもの。一覧になくても問いは使えるので、ジャンルだけを空にして、問いは保存する
+	genre, ok := findGenre(result.Genre)
+	if !ok {
+		slog.WarnContext(ctx, "一覧にないジャンル", "article_id", articleID, "genre", result.Genre)
+	}
+
+	return SaveQuestions(ctx, m.pool, articleID, verifyResult.Questions, genre)
 }

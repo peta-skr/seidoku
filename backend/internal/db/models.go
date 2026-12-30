@@ -18,6 +18,7 @@ type Article struct {
 	QuestionsGeneratedAt   pgtype.Timestamptz
 	QuestionsFailureReason pgtype.Text
 	SourceUrl              string
+	Genre                  pgtype.Text
 }
 
 type ArticleUrl struct {

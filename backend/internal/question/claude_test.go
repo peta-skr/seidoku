@@ -51,6 +51,7 @@ const llmOutputJSON = `{
     }
   ],
   "not_generated_reason": "",
+  "genre": "Go",
   "self_report": {
     "unit_fit": "中心が1つで、問いを作りやすい長さだった。",
     "difficulties": "2つの問いの要点が重ならないようにするところで迷った。"
@@ -90,6 +91,7 @@ var llmOutputWant = LLMResult{
 		},
 	},
 	NotGeneratedReason: "",
+	Genre:              "Go",
 	SelfReport: SelfReport{
 		UnitFit:      "中心が1つで、問いを作りやすい長さだった。",
 		Difficulties: "2つの問いの要点が重ならないようにするところで迷った。",

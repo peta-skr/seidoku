@@ -93,6 +93,8 @@ type listItemResponse struct {
 	Title         string `json:"title"`
 	SourceURL     string `json:"source_url"`
 	QuestionCount int    `json:"question_count"`
+	// Genre は、記事のジャンル。画面が、カードに付ける絵を選ぶのに使う。まだ付いていない記事では null
+	Genre *string `json:"genre"`
 }
 
 // keyPointsResponse は、GET /articles/{id}/key-points が成功したときに返す JSON。
@@ -261,6 +263,15 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(res)
 }
 
+// genreOrNil は、item のジャンルを、応答に入れる形で返す。
+// ListItem は「まだ付いていない」を空文字で表すので、ここで null（nil）に直す。
+func genreOrNil(item article.ListItem) *string {
+	if item.Genre == "" {
+		return nil
+	}
+	return &item.Genre
+}
+
 // newListResponse は、items を応答の形に詰め直す。
 func newListResponse(items []article.ListItem) listResponse {
 
@@ -272,6 +283,7 @@ func newListResponse(items []article.ListItem) listResponse {
 			Title:         item.Title,
 			SourceURL:     item.SourceURL,
 			QuestionCount: item.QuestionCount,
+			Genre:         genreOrNil(item),
 		})
 	}
 

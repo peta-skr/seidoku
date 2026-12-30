@@ -21,6 +21,7 @@ type listTestArticle struct {
 	registeredAt  time.Time
 	generatedAt   *time.Time // 問いを作った日時。まだ作っていなければ nil
 	failureReason *string    // 問いを作れなかった理由。作れなかった記事でなければ nil
+	genre         *string    // ジャンル。まだ付いていなければ nil
 	questions     []string   // 問いの文。position は、この並びの順に付ける
 }
 
@@ -30,6 +31,7 @@ func TestServiceList(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 10, 0, 0, 0, time.UTC) }
 	generatedAt := day(27)
 	reason := "根拠のある問いが2問に満たなかった"
+	genre := "Go"
 
 	// 登録した順は、古いほうから context、channel、errors。
 	// ID の順も、題の順も、問いの数の順も、これと変えてある。ほかのもので並べていたら、テストが落ちるようにするため。
@@ -46,6 +48,8 @@ func TestServiceList(t *testing.T) {
 			"context を構造体のフィールドに持たせないほうがよいのは、なぜか。",
 			"WithCancel が返す cancel を呼ばないと、何が起きるか。",
 		},
+		// channel と errors には、ジャンルを付けない。付いていない記事では空文字が返ることも見るため
+		genre: &genre,
 	}
 	channelArticle := listTestArticle{
 		id:           "0193b3c4-0000-7000-8000-000000000003",
@@ -92,7 +96,7 @@ func TestServiceList(t *testing.T) {
 		registeredAt: day(26),
 	}
 
-	contextItem := ListItem{ID: contextArticle.id, Title: contextArticle.title, SourceURL: contextArticle.sourceURL, QuestionCount: 3}
+	contextItem := ListItem{ID: contextArticle.id, Title: contextArticle.title, SourceURL: contextArticle.sourceURL, QuestionCount: 3, Genre: genre}
 	channelItem := ListItem{ID: channelArticle.id, Title: channelArticle.title, SourceURL: channelArticle.sourceURL, QuestionCount: 2}
 	errorsItem := ListItem{ID: errorsArticle.id, Title: errorsArticle.title, SourceURL: errorsArticle.sourceURL, QuestionCount: 4}
 
@@ -102,7 +106,7 @@ func TestServiceList(t *testing.T) {
 		want     []ListItem
 	}{
 		{
-			name: "1 問いがある記事が、新しく登録した順に、題、URL、問いの数つきで返る",
+			name: "1 問いがある記事が、新しく登録した順に、題、URL、問いの数、ジャンルつきで返る",
 			// 登録した順でも、その逆でもない順に入れる。入れた順に返っていたら、落ちるようにするため
 			articles: []listTestArticle{channelArticle, contextArticle, errorsArticle},
 			want:     []ListItem{errorsItem, channelItem, contextItem},
@@ -155,9 +159,9 @@ func insertListTestArticle(t *testing.T, ctx context.Context, pool *pgxpool.Pool
 	t.Helper()
 
 	_, err := pool.Exec(ctx,
-		`INSERT INTO articles (id, final_url, source_url, title, content, content_hash, fetched_at, questions_generated_at, questions_failure_reason)
-		 VALUES ($1, $2, $3, $4, '本文', 'hash', $5, $6, $7)`,
-		a.id, a.finalURL, a.sourceURL, a.title, a.registeredAt, a.generatedAt, a.failureReason,
+		`INSERT INTO articles (id, final_url, source_url, title, content, content_hash, fetched_at, questions_generated_at, questions_failure_reason, genre)
+		 VALUES ($1, $2, $3, $4, '本文', 'hash', $5, $6, $7, $8)`,
+		a.id, a.finalURL, a.sourceURL, a.title, a.registeredAt, a.generatedAt, a.failureReason, a.genre,
 	)
 	if err != nil {
 		t.Fatalf("insert article %q: %v", a.title, err)

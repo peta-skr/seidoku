@@ -154,6 +154,8 @@ type ListItem struct {
 	SourceURL string
 	// QuestionCount は、記事の問いの数。一覧に出るのは問いがある記事だけなので、1以上になる
 	QuestionCount int
+	// Genre は、記事のジャンル（「Go」「データベース」など）。まだ付いていない記事では空文字
+	Genre string
 }
 
 // List は、問いがある記事を、新しく登録した順に返す。
@@ -173,6 +175,7 @@ func (s *Service) List(ctx context.Context) ([]ListItem, error) {
 			Title:         row.Title,
 			SourceURL:     row.SourceUrl,
 			QuestionCount: int(row.QuestionCount),
+			Genre:         row.Genre.String, // NULL のときは空文字になる
 		})
 	}
 

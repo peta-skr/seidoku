@@ -133,7 +133,7 @@ func TestSaveQuestions(t *testing.T) {
 		// 保存しない記事も入れておく。行が1つしかないと、記事を絞っていなくてもテストが通ってしまうため
 		otherID := insertTestArticle(t, ctx, pool, "b")
 
-		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions); err != nil {
+		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions, ""); err != nil {
 			t.Fatalf("SaveQuestions: %v", err)
 		}
 
@@ -177,7 +177,7 @@ func TestSaveQuestions(t *testing.T) {
 		pool := testdb.New(t)
 		articleID := insertTestArticle(t, ctx, pool, "a")
 
-		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions); err != nil {
+		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions, ""); err != nil {
 			t.Fatalf("SaveQuestions: %v", err)
 		}
 
@@ -198,7 +198,7 @@ func TestSaveQuestions(t *testing.T) {
 		pool := testdb.New(t)
 		articleID := insertTestArticle(t, ctx, pool, "a")
 
-		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions); err != nil {
+		if err := SaveQuestions(ctx, pool, articleID, saveTestQuestions, ""); err != nil {
 			t.Fatalf("SaveQuestions: %v", err)
 		}
 
@@ -229,7 +229,7 @@ func TestSaveQuestions(t *testing.T) {
 				// 別の記事はある。その記事にも、何も入らないことを見る
 				otherID := insertTestArticle(t, ctx, pool, "a")
 
-				err := SaveQuestions(ctx, pool, tt.articleID, saveTestQuestions)
+				err := SaveQuestions(ctx, pool, tt.articleID, saveTestQuestions, "")
 				if !errors.Is(err, errArticleNotFound) {
 					t.Errorf("SaveQuestions error = %v, want errArticleNotFound", err)
 				}
@@ -254,7 +254,7 @@ func TestSaveQuestions(t *testing.T) {
 				pool := testdb.New(t)
 				articleID := insertTestArticle(t, ctx, pool, "a")
 
-				err := SaveQuestions(ctx, pool, articleID, tt.questions)
+				err := SaveQuestions(ctx, pool, articleID, tt.questions, "")
 				if !errors.Is(err, errTooFewQuestions) {
 					t.Errorf("SaveQuestions error = %v, want errTooFewQuestions", err)
 				}
@@ -283,7 +283,7 @@ func TestSaveQuestions(t *testing.T) {
 			},
 		}
 
-		err := SaveQuestions(ctx, pool, articleID, questions)
+		err := SaveQuestions(ctx, pool, articleID, questions, "")
 		if !errors.Is(err, errSupportsOutOfRange) {
 			t.Errorf("SaveQuestions error = %v, want errSupportsOutOfRange", err)
 		}
@@ -372,7 +372,7 @@ func TestSaveKeepsFirstResult(t *testing.T) {
 	// 2つの保存の関数を、表に同じ形で並べられるように、記事の ID だけを受け取る関数に包む
 	saveQuestions := func(questions []VerifiedQuestion) func(context.Context, *pgxpool.Pool, string) error {
 		return func(ctx context.Context, pool *pgxpool.Pool, articleID string) error {
-			return SaveQuestions(ctx, pool, articleID, questions)
+			return SaveQuestions(ctx, pool, articleID, questions, "")
 		}
 	}
 	saveReason := func(reason string) func(context.Context, *pgxpool.Pool, string) error {
@@ -473,13 +473,13 @@ func TestSaveQuestionsConcurrently(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions)
+			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions, "")
 		}()
 
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[1] = SaveQuestions(ctx, pool, articleID, saveTestOtherQuestions)
+			errs[1] = SaveQuestions(ctx, pool, articleID, saveTestOtherQuestions, "")
 		}()
 
 		close(start)
@@ -519,7 +519,7 @@ func TestSaveQuestionsAndReasonConcurrently(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions)
+			errs[0] = SaveQuestions(ctx, pool, articleID, saveTestQuestions, "")
 		}()
 
 		go func() {
