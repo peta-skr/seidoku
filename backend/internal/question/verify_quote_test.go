@@ -6,7 +6,7 @@ import (
 )
 
 // 検証のテストのうち、引用と見出しの検証、並べ直しの分。
-// テストケースの一覧（Issue #25）の 2〜10、28〜30 にあたる。
+// テストケースの一覧（Issue #25）の 2〜10、28〜30 と、Issue #78 の一覧の 46〜53 にあたる。
 // 本文と、正しい問い（verifyQuestionA、B、C）は、verify_test.go のものを使う。
 //
 // どの表にも、入力（input）と期待値（want）がある。
@@ -267,6 +267,184 @@ var verifyHeadingInputs = []struct {
 	},
 }
 
+// verifyWidthInputs は、全角と半角の違いの入力と期待値（Issue #78 の一覧の 46〜52）。
+// 引用と見出しの文字は、入力では LLM が返したもの、期待値では本文のもの。だから、この2つは違う。
+// 51 だけは、問いごと捨てる。期待値は verifyQuoteWant。
+var verifyWidthInputs = []struct {
+	name  string
+	input LLMResult
+	want  VerifyResult
+}{
+	{
+		// → 問いは残り、引用は本文のほうの文字（全角のかっこ）になる
+		name: "46 本文は全角のかっこ、引用は半角のかっこ",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "取り消した理由は、context.Cause(Go 1.20 から)で取り出せます。",
+					Heading:  "値の渡し方",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "取り消した理由は、context.Cause（Go 1.20 から）で取り出せます。",
+					Heading:  "値の渡し方",
+					Supports: []int{1},
+				})
+			})),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+	{
+		// → 46 の逆。問いは残り、引用は本文のほうの文字（半角のかっこ）になる
+		name: "47 本文は半角のかっこ、引用は全角のかっこ",
+		input: LLMResult{Questions: []Question{
+			verifyQuestionA,
+			changedQuestion(verifyQuestionB, func(q *Question) {
+				q.Evidence[1].Quote = "作った直後に defer cancel（） と書いておけば、呼び忘れません。"
+			}),
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(verifyQuestionA),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+	{
+		// → 問いは残り、引用は本文のほうの文字（全角）になる。
+		// ！ と ～ は、全角の英数字と記号の並びの、最初と最後の文字
+		name: "48 かっこのほかの英数字と記号の幅が違う",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "困ったときは?まずプランA:期限を1~2秒にします!",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "困ったときは？まずプランＡ：期限を１～２秒にします！",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			})),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+	{
+		// → 引用した文だけが、過不足なく残る。
+		// 引用は本文のいちばん後ろにある。前に全角の文字が多いので、
+		// そろえた本文でのバイトの位置を、元の本文にそのまま使うと、別のところが切り出される
+		name: "49 引用より前の本文に、全角の記号がたくさんある",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "使わなくなった値(古い設定など)は、早めに消します。",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "使わなくなった値（古い設定など）は、早めに消します。",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			})),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+	{
+		// → 見出しは空にならず、本文のほうの文字（全角のかっこ）で残る。
+		// 引用の文字は、本文と同じにしてある。違うのは、見出しのかっこだけ
+		name: "50 見出しのかっこが、半角に変わっている",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "使わなくなった値（古い設定など）は、早めに消します。",
+					Heading:  "片付け(まとめ)",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "使わなくなった値（古い設定など）は、早めに消します。",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			})),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+	{
+		// 本文は「取り出せます。」。引用は「取れます。」で、かっこも半角になっている。
+		// → 幅の違いは同じとみなしても、言葉が違うので、問いごと捨てる
+		name: "51 かっこの幅に加えて、言葉も1か所違う",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "取り消した理由は、context.Cause(Go 1.20 から)で取れます。",
+					Heading:  "値の渡し方",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: verifyQuoteWant,
+	},
+	{
+		// → 問いは残り、引用は本文のほうの文字（全角の空白）になる。
+		// 空白の数が違う引用は、今までどおり捨てる（5）
+		name: "52 本文は全角の空白、引用は半角の空白",
+		input: LLMResult{Questions: []Question{
+			changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "合図 期限 値の順に、1つずつ確かめます。",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			}),
+			verifyQuestionB,
+			verifyQuestionC,
+		}},
+		want: VerifyResult{Questions: []VerifiedQuestion{
+			VerifiedQuestion(changedQuestion(verifyQuestionA, func(q *Question) {
+				q.Evidence = append(q.Evidence, Evidence{
+					Quote:    "合図　期限　値の順に、1つずつ確かめます。",
+					Heading:  "片付け（まとめ）",
+					Supports: []int{1},
+				})
+			})),
+			VerifiedQuestion(verifyQuestionB),
+			VerifiedQuestion(verifyQuestionC),
+		}},
+	},
+}
+
 func TestVerifyQuoteInputs(t *testing.T) {
 	for _, tt := range verifyQuoteInputs {
 		t.Run(tt.name, func(t *testing.T) {
@@ -291,6 +469,18 @@ func TestVerifyHeadingInputs(t *testing.T) {
 	}
 }
 
+func TestVerifyWidthInputs(t *testing.T) {
+	for _, tt := range verifyWidthInputs {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Verify(tt.input, verifyTestContent)
+
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Verify: %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVerifyOrderInputs(t *testing.T) {
 	for _, tt := range verifyOrderInputs {
 		t.Run(tt.name, func(t *testing.T) {
@@ -303,13 +493,14 @@ func TestVerifyOrderInputs(t *testing.T) {
 	}
 }
 
-// TestVerifyKeepsInput は、Verify が、渡した LLM の返事を書き換えないことを確かめる（一覧の 28）。
+// TestVerifyKeepsInput は、Verify が、渡した LLM の返事を書き換えないことを確かめる（一覧の 28、53）。
 //
-// 入力には、Verify が手を入れたくなる点を2つ入れてある。
+// 入力には、Verify が手を入れたくなる点を3つ入れてある。
 //   - 並びが本文と逆（C、B、A）。返す問いは、A、B、C の順に並べ直される
 //   - A の1つ目の引用の見出しが、本文にない。返す問いでは、見出しが空になる
+//   - B の2つ目の引用のかっこが、全角になっている。返す問いでは、本文のほうの半角になる（53）
 //
-// どちらも、変わってよいのは返す問いだけで、渡した入力は元のままのはず。
+// どれも、変わってよいのは返す問いだけで、渡した入力は元のままのはず。
 func TestVerifyKeepsInput(t *testing.T) {
 	// 同じ中身の入力を、呼ぶたびに新しく作る。
 	// スライスの中身がつながっていると、入力が書き換わったときに、比べる相手も一緒に変わり、
@@ -318,7 +509,9 @@ func TestVerifyKeepsInput(t *testing.T) {
 		noChange := func(q *Question) {}
 		return LLMResult{Questions: []Question{
 			changedQuestion(verifyQuestionC, noChange),
-			changedQuestion(verifyQuestionB, noChange),
+			changedQuestion(verifyQuestionB, func(q *Question) {
+				q.Evidence[1].Quote = "作った直後に defer cancel（） と書いておけば、呼び忘れません。"
+			}),
 			changedQuestion(verifyQuestionA, func(q *Question) {
 				q.Evidence[0].Heading = "キャンセルの仕組み"
 			}),
