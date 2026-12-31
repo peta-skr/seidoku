@@ -12,6 +12,7 @@
 - 更新：2026年12月19日（問いの保存を書いて、順番の番号の振り方の文を直した。同じ記事に結果を二度書こうとしたときは先に書いたほうを残す、保存するときにも2問以上あるかを確かめる、と書き足した）
 - 更新：2026年12月26日（`users` と `question_answers` のマイグレーションを書いて、フェーズ1の利用者の入れ方、答えが空の行を断る制約、問いや利用者を消したときの扱いを決めた。途中まで埋めた答えはブラウザに持つと決めた）
 - 更新：2026年12月30日（記事に、ジャンル（`genre`）を持たせると決めた。問いを作るときに、LLM が一覧から選ぶ）
+- 更新：2026年12月31日（`sessions` のマイグレーションを書いて、ログインの状態の持ち方、印はハッシュだけを置く、期限が切れた行は消さずに残す、と決めた）
 - 状態：決定
 - 関連：[フェーズ1の範囲](phase1-scope.md)、[ADR 0001](adr/0001-scheduling.md)、[ADR 0003](adr/0003-question-generation-llm.md)、[企画メモ 6.3](../portfolio-plan.md)
 
@@ -121,6 +122,12 @@ self_report           自己申告
 - **チェックを付けた要点**：1回の復習の中で、要点ごとにできる
   - 評価の境目を変えたときや、自分専用の重みを学習するときに、評価を出し直せるようにするため（ADR 0001）
 
+- **ログインの状態**：1つの端末での1回のログインごとに1つ。同じ利用者が、端末の数だけ持てる
+  - 中身：ログインした利用者、ブラウザに渡した印のハッシュ、期限
+  - 印は、推測できない長い文字列で、ブラウザが Cookie で持つ。データベースには、元に戻せない形（SHA-256 のハッシュ）だけを置く。データベースの中身がもれても、なりすませないようにするため
+  - 期限は、最後に使ってから30日後。延ばすのは1日1回までにし、使うたびに書き込まないようにする
+  - ログアウトすると、その端末の行だけを消す。期限が切れた行は、断るだけで、消さずに残す
+
 ### 保存しないもの
 
 - **破棄した問い**：アプリのログに出すだけにする
@@ -143,11 +150,12 @@ self_report           自己申告
 
 ## 3. テーブルの一覧
 
-ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。
+ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。`sessions` の定義は、[`backend/migrations/00006_create_sessions.sql`](../backend/migrations/00006_create_sessions.sql) にある。
 
 | テーブル              | 1章での呼び方              | 1行が表すもの                                      |
 | --------------------- | -------------------------- | -------------------------------------------------- |
 | `users`               | 利用者                     | 利用者1人                                          |
+| `sessions`            | ログインの状態             | 1つの端末での、1回のログイン                       |
 | `articles`            | 記事                       | 登録した記事1本                                    |
 | `article_urls`        | 記事を指す URL             | 入力された URL 1つと、それが指す記事               |
 | `questions`           | 問い                       | 記事から作った問い1つ                              |
@@ -163,12 +171,13 @@ self_report           自己申告
 
 ## 4. ER 図
 
-カラムは PK と FK、一意の制約に関わるものだけを書く。ID は、どのテーブルも `uuid` にそろえ、PostgreSQL の `gen_random_uuid()` で作る（連番にしなかった理由は6章）。
+カラムは PK と FK、一意の制約に関わるものだけを書く。ID は、どのテーブルも `uuid` にそろえ、PostgreSQL の `gen_random_uuid()` で作る（連番にしなかった理由は6章）。`sessions` だけは ID を持たず、印のハッシュを PK にする。探すのは、いつも印のハッシュからになるため。
 
 記事から問いへの線を「0以上」にしているのは、まだ問いを作っていない記事と、問いを作れなかった記事が、問いのないまま残るため。
 
 ```mermaid
 erDiagram
+    users ||--o{ sessions : ""
     users ||--o{ question_answers : ""
     users ||--o{ cards : ""
     articles ||--|{ article_urls : ""
@@ -185,6 +194,10 @@ erDiagram
 
     users {
         uuid id PK
+    }
+    sessions {
+        text token_hash PK "印のハッシュ"
+        uuid user_id FK
     }
     articles {
         uuid id PK
@@ -271,6 +284,7 @@ erDiagram
 - `questions` の `article_id`、`key_points` と `evidence_quotes` の `question_id`、`evidence_key_points` の2本の複合 FK も `ON DELETE CASCADE` にする。記事を消すと、その記事の問い、要点、根拠の引用、引用と要点の結び付きも一緒に消える。記事のない問いには使い道がないため
 - ただし、答えがある問いは消せない（`question_answers` の `question_id` は `ON DELETE RESTRICT`）。その問いがある記事も消せない。利用者が書いた答えは作り直せないので、黙って消えないようにする
 - `question_answers` の `user_id` は `ON DELETE CASCADE` にする。利用者を消すと、その人の答えも一緒に消える
+- `sessions` の `user_id` も `ON DELETE CASCADE` にする。利用者を消すと、その人のログインの状態も一緒に消え、どの端末でもログアウトした状態になる
 
 要点から引用をたどるためのインデックス：
 
@@ -323,3 +337,5 @@ erDiagram
 - **取得したときの URL も、記事を指す URL の表に入れる**：入れておけば、転送先の URL が初めて入力されたときにも取得の前に見つかる。入れなくても、取得したあとに `final_url` で見つかるので記事は重複しない。違うのは取得の回数が1回多いかどうかだけなので、入力された URL だけを入れる単純な形にした
 - **ID を連番（`bigint`）にする**：短くて読みやすく、ID の順がおおよそ作った順になる。ただ、MVP では記事と問いを全員で共有し、ID が API や画面の URL に出る。連番だと、登録された記事の数や前後の ID が外から分かる。`uuid` は行が増えるとインデックスの効率が落ちると言われるが、1日に記事を1本読む使い方では届かない量なので、`uuid` にした。作った順に並べたいときは、日時の列を使う
 - **フェーズ1では SQLite を使う**：自分だけがローカルで使うなら手軽だが、MVP で PostgreSQL に移すときにデータベースを作り直すことになる。作り直しを避けるため、最初から PostgreSQL にした
+- **ログインの状態に、最後に期限を延ばした日時を持たせる**：1日1回だけ延ばすには、前に延ばした日時が要る。ただ、期限はいつも、延ばした日時の30日後にしているので、期限から30日を引けば分かる。同じことを表す値を2つ持つと、食い違うおそれがあるので、期限だけにした
+- **期限が切れたログインの状態を消す**：ログインしたときにその人の分を消す形と、1日1回まとめて消す形を考えた。残っていても、確かめるときに断るので害がなく、増えるのもログイン1回につき1行だけなので、消す処理を作らないことにした。要るようになったら、SQL で消せる
