@@ -64,6 +64,12 @@ type QuestionAnswer struct {
 	FinishedAt pgtype.Timestamptz
 }
 
+type Session struct {
+	TokenHash string
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID pgtype.UUID
 }
