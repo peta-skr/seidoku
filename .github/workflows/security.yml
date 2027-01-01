@@ -1,0 +1,53 @@
+name: security
+
+# 使っている部品に、知られている弱点がないかを調べる。
+# 弱点は、コードを変えなくても、あとから見つかる。そのため、毎週月曜の朝9時（日本時間）にも流す
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/security.yml"
+  push:
+    branches: [master]
+    paths:
+      - "backend/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/security.yml"
+  schedule:
+    - cron: "0 0 * * 1"
+
+# このワークフローに渡す権限は、コードを読むことだけにする
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # 版は、タグではなくコミットで指定する。タグは、あとから別の中身に付け替えられるため
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # 失敗にするのは、このコードから実際に呼んでいる弱点だけ。Go の標準ライブラリも調べる
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # package-lock.json だけを見るので、先に npm ci をしなくてよい。失敗にするのは、重さが high 以上の弱点だけ
+      - run: npm audit --audit-level=high
