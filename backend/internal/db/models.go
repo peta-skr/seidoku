@@ -71,5 +71,7 @@ type Session struct {
 }
 
 type User struct {
-	ID pgtype.UUID
+	ID          pgtype.UUID
+	GithubID    pgtype.Int8
+	GithubLogin pgtype.Text
 }
