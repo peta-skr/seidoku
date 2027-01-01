@@ -41,7 +41,12 @@ curl http://localhost:3000/api/healthz
 # 書き方の確認と、型の確認を含むビルド
 npm run lint
 npm run build
+
+# 使っている部品に、知られている弱点がないかを調べる（CI でも、PR のときと毎週月曜に流れる）
+npm audit --audit-level=high
 ```
+
+パッケージを足すときと上げるときは、公開から7日たっていない版は入らない。入れたときに、パッケージの中のスクリプトも動かない。どちらも、乗っ取られたパッケージへの備えで、設定と理由は `.npmrc` にある。弱点の直しを急いで入れるときは、`npm install <名前>@<版> --min-release-age=0` とする。
 
 API を `http://localhost:8080` 以外に立てたときは、環境変数 `API_ORIGIN` で場所を渡す。`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
 

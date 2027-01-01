@@ -10,7 +10,8 @@ services:
       POSTGRES_DB: seidoku
     ports:
       # 5432 は手元にインストールした PostgreSQL と重なることがあるので、ずらす
-      - "54320:5432"
+      # 127.0.0.1 を付けて、この PC からだけつながるようにする。付けないと、同じネットワークのほかの機器からもつながる
+      - "127.0.0.1:54320:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro

@@ -38,6 +38,9 @@ go tool sqlc generate
 # テスト（compose の PostgreSQL が要る）
 go test ./...
 
+# 使っている部品に、知られている弱点がないかを調べる（CI でも、PR のときと毎週月曜に流れる）
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
 # サーバーを起動する
 WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
 ```

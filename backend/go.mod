@@ -1,6 +1,6 @@
 module github.com/peta-skr/seidoku/backend
 
-go 1.27.3
+go 1.27.5
 
 tool (
 	github.com/pressly/goose/v3/cmd/goose
