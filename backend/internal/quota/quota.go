@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/admin"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 )
 
@@ -39,8 +40,8 @@ var jst = time.FixedZone("JST", 9*60*60)
 type Config struct {
 	// MonthlyLimit は、全員で1か月に LLM を呼べる回数。0 なら、だれも呼べない
 	MonthlyLimit int64
-	// AdminGitHubID は、運営者の GitHub の ID。この人だけは、1日の上限に入れない。0 なら、運営者はいないものとして扱う
-	AdminGitHubID int64
+	// Admin は、運営者を見分ける係。運営者だけは、1日の上限に入れない
+	Admin admin.Checker
 }
 
 // Limiter は、LLM を呼んだ回数を DB に残し、上限に達していたら断る。
@@ -59,7 +60,7 @@ func NewLimiter(pool *pgxpool.Pool, now func() time.Time, config Config) *Limite
 	}
 }
 
-// Check は、userID の利用者が、今 LLM を呼べるかを確かめる。回数は数えない。
+// Check は、userID の利用者が、今 LLM を呼べるかを確かめる。確かめるだけで、1回使ったことにはしない。
 // 呼べるなら nil、上限に達していたら ErrDailyLimit か ErrMonthlyLimit を返す。
 //
 // 記事を取りに行く前に、断ると分かっている人を断るために使う。
@@ -135,28 +136,14 @@ func (l *Limiter) check(ctx context.Context, q *db.Queries, user pgtype.UUID, no
 		return nil
 	}
 
-	admin, err := l.isAdmin(ctx, q, user)
+	isAdmin, err := l.config.Admin.IsAdmin(ctx, q, user)
 	if err != nil {
 		return err
 	}
-	if !admin {
+	if !isAdmin {
 		return ErrDailyLimit
 	}
 	return nil
-}
-
-// isAdmin は、user が運営者かを返す。
-// GitHub のユーザー名ではなく ID で見分けるのは、名前は変えられ、空いた名前を別の人が取れるため。
-func (l *Limiter) isAdmin(ctx context.Context, q *db.Queries, user pgtype.UUID) (bool, error) {
-	if l.config.AdminGitHubID == 0 {
-		return false, nil
-	}
-
-	githubID, err := q.GetUserGitHubID(ctx, user)
-	if err != nil {
-		return false, fmt.Errorf("get github id: %w", err)
-	}
-	return githubID == l.config.AdminGitHubID, nil
 }
 
 // periodStarts は、now が入る日と月の始まりを、日本時間で返す。

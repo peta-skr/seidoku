@@ -82,7 +82,7 @@ func run() error {
 	fetcher := article.NewFetcher()
 	var articles []fetched
 	for _, m := range materials {
-		res, err := fetcher.Fetch(ctx, m.URL)
+		res, err := fetcher.Fetch(ctx, m.URL, nil)
 		if err != nil {
 			return fmt.Errorf("%s の取得に失敗: %w", m.ID, err)
 		}

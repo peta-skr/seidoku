@@ -38,7 +38,7 @@ func TestRegisterByURLLimit(t *testing.T) {
 		pool := testdb.New(t)
 		srv := newArticleServer(t)
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{err: errLimit})
+		svc := newTestService(pool, newTestFetcher(), maker, &fakeLimiter{err: errLimit})
 
 		_, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 
@@ -63,7 +63,7 @@ func TestRegisterByURLLimit(t *testing.T) {
 		seeded := seedArticle(t, ctx, pool, srv.normalizedURL("/article"))
 		markGenerated(t, ctx, pool, seeded.ID, "")
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{err: errLimit})
+		svc := newTestService(pool, newTestFetcher(), maker, &fakeLimiter{err: errLimit})
 
 		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil || got.ID != seeded.ID {
@@ -120,7 +120,7 @@ func TestRegisterByURLWhileGenerating(t *testing.T) {
 
 	g := &waitingGenerator{started: make(chan struct{}, 5), release: make(chan struct{})}
 	limiter := quota.NewLimiter(pool, time.Now, quota.Config{MonthlyLimit: 1400})
-	svc := NewService(pool, newTestFetcher(), question.NewMaker(g, pool, limiter), limiter)
+	svc := newTestService(pool, newTestFetcher(), question.NewMaker(g, pool, limiter), limiter)
 
 	// 3本を、前の問いができるのを待たずに、続けて登録する
 	done := make(chan error, 3)

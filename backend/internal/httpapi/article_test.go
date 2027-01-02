@@ -149,6 +149,15 @@ var registerErrorTests = []struct {
 		wantMessage: apiErrInvalidURL.message,
 	},
 
+	// 登録できるページではない
+	{
+		name:        "登録できるサイトの記事のページではない",
+		err:         fmt.Errorf("%w: https://example.com/", article.ErrPageNotAllowed),
+		wantStatus:  http.StatusUnprocessableEntity,
+		wantCode:    "page_not_allowed",
+		wantMessage: apiErrPageNotAllowed.message,
+	},
+
 	// LLM を呼ぶ回数の上限に達した
 	{
 		name:        "1人1日の上限に達した",

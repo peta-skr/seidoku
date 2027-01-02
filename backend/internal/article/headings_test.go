@@ -100,7 +100,7 @@ func TestFetchHeadings(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			got, err := newTestFetcher().Fetch(t.Context(), srv.URL)
+			got, err := newTestFetcher().Fetch(t.Context(), srv.URL, nil)
 			if err != nil {
 				t.Fatalf("Fetch: %v", err)
 			}

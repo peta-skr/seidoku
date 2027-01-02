@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/admin"
 	"github.com/peta-skr/seidoku/backend/internal/db"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
@@ -28,21 +30,27 @@ type callLimiter interface {
 }
 
 // Service は、記事についての一連の処理をまとめる。
-// 起動してから変わらないもの（DB の接続、取得の設定、問いを作る係、回数の上限を見る係）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
+// 起動してから変わらないもの（DB の接続、取得の設定、問いを作る係、回数の上限を見る係、運営者を見分ける係）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
 type Service struct {
 	pool    *pgxpool.Pool
 	fetcher *Fetcher
 	maker   questionMaker
 	limiter callLimiter
+	admin   admin.Checker
+	// isArticlePage は、だれでも登録できるページなら true を返す。NewService が、同じ名前の関数を入れる。
+	// テストでは、手元に立てたサーバーの URL も通すものに差し替える
+	isArticlePage func(*url.URL) bool
 }
 
-// NewService は、pool、fetcher、maker、limiter を使う Service を返す。
-func NewService(pool *pgxpool.Pool, fetcher *Fetcher, maker questionMaker, limiter callLimiter) *Service {
+// NewService は、pool、fetcher、maker、limiter、admin を使う Service を返す。
+func NewService(pool *pgxpool.Pool, fetcher *Fetcher, maker questionMaker, limiter callLimiter, admin admin.Checker) *Service {
 	return &Service{
-		pool:    pool,
-		fetcher: fetcher,
-		maker:   maker,
-		limiter: limiter,
+		pool:          pool,
+		fetcher:       fetcher,
+		maker:         maker,
+		limiter:       limiter,
+		admin:         admin,
+		isArticlePage: isArticlePage,
 	}
 }
 
@@ -50,8 +58,12 @@ func NewService(pool *pgxpool.Pool, fetcher *Fetcher, maker questionMaker, limit
 // 流れは docs/data-model.md の「記事を指す URL」に書いてある。
 // LLM を呼んだときは、userID の利用者の1回として数える。もう問いがある記事なら、呼ばないので、上限に達した人にも返す。
 //
+// 登録できるのは、決まったサイトの記事のページだけ（page.go の articlePages）。運営者は、どのページでも登録できる。
+// もう問いがある記事は、どのサイトのものでも、だれにでも返す。
+//
 // 返すエラーは、呼ぶ側が次のように見分けられる。
 //   - rawURL を整えられない：errors.Is(err, urlnorm.ErrInvalidURL)
+//   - 登録できるページではない（転送で着いた先も含む）：errors.Is(err, ErrPageNotAllowed)
 //   - 回数の上限に達していた：上限を見る係のエラーを、そのまま返す
 //   - 取得に失敗した：errors.As で *FetchError を取り出す
 //   - 問いを作れず、記事に理由も残していない：問いを作る係のエラーを、そのまま返す。記事は登録したまま残る
@@ -76,13 +88,22 @@ func (s *Service) RegisterByURL(ctx context.Context, userID, rawURL string) (Art
 		return Article{}, err
 	}
 
+	// 登録できないページは、回数の上限より先に断る。明日になっても登録できないのに、1日の文を出さないため。
+	// 確かめるのは、実際に取りに行く、整える前の URL
+	if err := s.checkPage(ctx, userID, rawURL); err != nil {
+		return Article{}, err
+	}
+
 	// 上限に達した人の分は、記事を取りに行く前に断る。取っても、問いを作れないため
 	if err := s.limiter.Check(ctx, userID); err != nil {
 		return Article{}, err
 	}
 
 	// 取得には、整える前の URL を使う。利用者が実際に開けた URL のため
-	fetched, err := s.fetcher.Fetch(ctx, rawURL)
+	// 転送されるたびに、着く先も登録できるページかを、つなぐ前に確かめる
+	fetched, err := s.fetcher.Fetch(ctx, rawURL, func(next *url.URL) error {
+		return s.checkPage(ctx, userID, next.String())
+	})
 	if err != nil {
 		return Article{}, err
 	}
@@ -126,6 +147,12 @@ func (s *Service) ensureQuestions(ctx context.Context, userID, inputURL string) 
 		return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
 	}
 
+	// 運営者が登録して、まだ問いがない記事に、ほかの人が当たることがある。
+	// 決まったサイトの記事でなければ、ほかの人の登録では LLM を呼ばない
+	if err := s.checkPage(ctx, userID, registered.SourceUrl); err != nil {
+		return Article{}, err
+	}
+
 	// 渡すのは、取得した本文ではなく、DB にある本文。引用が、DB の本文とずれないようにするため。
 	// 作れなかった理由を記事に残したときも、nil が返る
 	if err := s.maker.Make(ctx, userID, registered.ID.String(), registered.Title, registered.Content); err != nil {
@@ -139,6 +166,32 @@ func (s *Service) ensureQuestions(ctx context.Context, userID, inputURL string) 
 	}
 
 	return newArticle(registered.ID, registered.Title, registered.SourceUrl, registered.QuestionsGeneratedAt, registered.QuestionsFailureReason), nil
+}
+
+// checkPage は、userID の利用者が、rawURL のページを登録してよいかを確かめる。だめなら ErrPageNotAllowed を返す。
+// 運営者かどうかを DB で確かめられなかったときは、それとは別のエラーを返す。
+func (s *Service) checkPage(ctx context.Context, userID, rawURL string) error {
+	page, err := url.Parse(rawURL)
+	if err != nil {
+		return fmt.Errorf("check page: %w", err)
+	}
+	// 運営者かを DB に聞くのは、ほかの人なら断るページのときだけ
+	if s.isArticlePage(page) {
+		return nil
+	}
+
+	var user pgtype.UUID
+	if err := user.Scan(userID); err != nil {
+		return fmt.Errorf("check page: %w", err)
+	}
+	isAdmin, err := s.admin.IsAdmin(ctx, db.New(s.pool), user)
+	if err != nil {
+		return fmt.Errorf("check page: %w", err)
+	}
+	if !isAdmin {
+		return fmt.Errorf("%w: %s", ErrPageNotAllowed, page.Redacted())
+	}
+	return nil
 }
 
 // Get は、id の記事を返す。

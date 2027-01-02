@@ -10,6 +10,10 @@ export default function RegisterPage() {
       </h1>
       <div className="mt-2 mb-7 text-muted">
         <p>技術記事の URL を入れると、読む前の問いを作ります。</p>
+        {/* サイトは、backend/internal/article/page.go の articlePages と合わせる */}
+        <p>
+          今登録できるのは、Zenn と Qiita の記事です。対応するサイトは、これから増えることがあります。
+        </p>
         {/* 回数は、backend/internal/quota の dailyLimit と合わせる */}
         <p>
           登録できるのは、1日3回までです。問いを作れなかったときも、1回に数えます。

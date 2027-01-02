@@ -142,7 +142,7 @@ func TestServiceList(t *testing.T) {
 			}
 
 			// List は取得も生成もしないので、fetcher と maker は渡さない
-			got, err := NewService(pool, nil, nil, nil).List(ctx)
+			got, err := newTestService(pool, nil, nil, nil).List(ctx)
 			if err != nil {
 				t.Fatalf("List: %v", err)
 			}
