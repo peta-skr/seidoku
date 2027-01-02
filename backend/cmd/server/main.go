@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/peta-skr/seidoku/backend/internal/httpapi"
 	"github.com/peta-skr/seidoku/backend/internal/login"
 	"github.com/peta-skr/seidoku/backend/internal/question"
+	"github.com/peta-skr/seidoku/backend/internal/quota"
 	"github.com/peta-skr/seidoku/backend/internal/session"
 )
 
@@ -47,6 +49,14 @@ func run() error {
 	githubRedirectURL := os.Getenv("GITHUB_REDIRECT_URL")
 	if githubClientID == "" || githubClientSecret == "" || githubRedirectURL == "" {
 		return errors.New("GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and GITHUB_REDIRECT_URL must be set")
+	}
+	monthlyLimit, err := monthlyCallLimit()
+	if err != nil {
+		return err
+	}
+	adminID, err := adminGitHubID()
+	if err != nil {
+		return err
 	}
 	addr := os.Getenv("ADDR")
 	if addr == "" {
@@ -80,8 +90,10 @@ func run() error {
 	// API の認証は SDK に任せる。環境変数 ANTHROPIC_API_KEY があればそれを、なければ ant auth login のサインインを使う。
 	// どちらもなくても、サーバーは起動する。記事を登録したときに、問いの生成が失敗する
 	generator := question.NewClaudeGenerator(anthropic.NewClient())
-	maker := question.NewMaker(generator, pool)
-	service := article.NewService(pool, fetcher, maker)
+	// 同じ limiter を2か所に渡す。service は記事を取りに行く前に確かめ、maker は LLM を呼ぶ直前に数える
+	limiter := quota.NewLimiter(pool, time.Now, quota.Config{MonthlyLimit: monthlyLimit, AdminGitHubID: adminID})
+	maker := question.NewMaker(generator, pool, limiter)
+	service := article.NewService(pool, fetcher, maker, limiter)
 	reader := question.NewReader(pool)
 	h := httpapi.NewArticleHandler(service, reader)
 
@@ -146,6 +158,35 @@ func originOf(rawURL string) (string, error) {
 		return "", fmt.Errorf("%q is not an absolute URL", rawURL)
 	}
 	return u.Scheme + "://" + u.Host, nil
+}
+
+// monthlyCallLimit は、全員で1か月に LLM を呼べる回数を、環境変数 MONTHLY_LLM_CALL_LIMIT から決める。なければ、既定の回数にする。
+// 0以上の整数として読めない値は、エラーにする。黙って既定の回数で動くと、打ち間違いに気づけないため。0 なら、だれも登録できない。
+func monthlyCallLimit() (int64, error) {
+	value := os.Getenv("MONTHLY_LLM_CALL_LIMIT")
+	if value == "" {
+		return quota.DefaultMonthlyLimit, nil
+	}
+	limit, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || limit < 0 {
+		return 0, fmt.Errorf("MONTHLY_LLM_CALL_LIMIT must be an integer of 0 or more: %q", value)
+	}
+	return limit, nil
+}
+
+// adminGitHubID は、運営者の GitHub の ID を、環境変数 ADMIN_GITHUB_ID から読む。この人だけは、1日の上限に入れない。
+// なければ 0 を返す。0 は運営者がいないことを表し、全員に1日の上限がかかる。
+// ユーザー名を書いたときのように、正の整数として読めない値は、エラーにする。
+func adminGitHubID() (int64, error) {
+	value := os.Getenv("ADMIN_GITHUB_ID")
+	if value == "" {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("ADMIN_GITHUB_ID must be a positive integer (not a user name): %q", value)
+	}
+	return id, nil
 }
 
 // writesOpen は、書き込む入り口（記事の登録と、答えの記録）を開けるかを、環境変数 WRITES_OPEN から決める。

@@ -8,9 +8,13 @@ export default function RegisterPage() {
       <h1 className="text-[26px] leading-[1.4] font-bold sm:text-[34px]">
         記事を登録する
       </h1>
-      <p className="mt-2 mb-7 text-muted">
-        技術記事の URL を入れると、読む前の問いを作ります。
-      </p>
+      <div className="mt-2 mb-7 text-muted">
+        <p>技術記事の URL を入れると、読む前の問いを作ります。</p>
+        {/* 回数は、backend/internal/quota の dailyLimit と合わせる */}
+        <p>
+          登録できるのは、1日3回までです。問いを作れなかったときも、1回に数えます。
+        </p>
+      </div>
 
       <RegisterForm />
 

@@ -18,34 +18,44 @@ var ErrNotFound = errors.New("article: not found")
 // questionMaker は、登録した記事の問いを作る係。実物は question.Maker で、main.go が渡す。
 // article が question を import しなくて済むように、使うメソッドだけをここに書く。
 type questionMaker interface {
-	Make(ctx context.Context, articleID, title, content string) error
+	Make(ctx context.Context, userID, articleID, title, content string) error
+}
+
+// callLimiter は、LLM を呼ぶ回数の上限を見る係。実物は quota.Limiter で、main.go が渡す。
+type callLimiter interface {
+	// Check は、userID の利用者が今 LLM を呼べるかを確かめる。上限に達していたら、エラーを返す。回数は数えない
+	Check(ctx context.Context, userID string) error
 }
 
 // Service は、記事についての一連の処理をまとめる。
-// 起動してから変わらないもの（DB の接続、取得の設定、問いを作る係）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
+// 起動してから変わらないもの（DB の接続、取得の設定、問いを作る係、回数の上限を見る係）を持ち、URL のように毎回変わるものはメソッドの引数で受け取る。
 type Service struct {
 	pool    *pgxpool.Pool
 	fetcher *Fetcher
 	maker   questionMaker
+	limiter callLimiter
 }
 
-// NewService は、pool、fetcher、maker を使う Service を返す。
-func NewService(pool *pgxpool.Pool, fetcher *Fetcher, maker questionMaker) *Service {
+// NewService は、pool、fetcher、maker、limiter を使う Service を返す。
+func NewService(pool *pgxpool.Pool, fetcher *Fetcher, maker questionMaker, limiter callLimiter) *Service {
 	return &Service{
 		pool:    pool,
 		fetcher: fetcher,
 		maker:   maker,
+		limiter: limiter,
 	}
 }
 
 // RegisterByURL は、rawURL の記事を登録し、問いを作って、その記事を返す。もう登録してある記事なら、取得や登録をせずにその記事を返す。
 // 流れは docs/data-model.md の「記事を指す URL」に書いてある。
+// LLM を呼んだときは、userID の利用者の1回として数える。もう問いがある記事なら、呼ばないので、上限に達した人にも返す。
 //
 // 返すエラーは、呼ぶ側が次のように見分けられる。
 //   - rawURL を整えられない：errors.Is(err, urlnorm.ErrInvalidURL)
+//   - 回数の上限に達していた：上限を見る係のエラーを、そのまま返す
 //   - 取得に失敗した：errors.As で *FetchError を取り出す
 //   - 問いを作れず、記事に理由も残していない：問いを作る係のエラーを、そのまま返す。記事は登録したまま残る
-func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, error) {
+func (s *Service) RegisterByURL(ctx context.Context, userID, rawURL string) (Article, error) {
 	// 利用者が途中でタブを閉じても、取得から保存までを最後まで走らせる。
 	// 取得と生成の時間切れは、それぞれの部品が自分でかけているので、切り離しても効く
 	ctx = context.WithoutCancel(ctx)
@@ -59,10 +69,15 @@ func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, er
 	// もう登録してある URL なら、取得せずにその記事を返す
 	_, err = db.New(s.pool).GetRegisteredArticle(ctx, inputURL)
 	if err == nil {
-		return s.ensureQuestions(ctx, inputURL)
+		return s.ensureQuestions(ctx, userID, inputURL)
 	}
 	// 見つからない（pgx.ErrNoRows）ときだけ先へ進む。ほかのエラーは DB の失敗なので返す
 	if !errors.Is(err, pgx.ErrNoRows) {
+		return Article{}, err
+	}
+
+	// 上限に達した人の分は、記事を取りに行く前に断る。取っても、問いを作れないため
+	if err := s.limiter.Check(ctx, userID); err != nil {
 		return Article{}, err
 	}
 
@@ -94,13 +109,13 @@ func (s *Service) RegisterByURL(ctx context.Context, rawURL string) (Article, er
 		return Article{}, err
 	}
 
-	return s.ensureQuestions(ctx, inputURL)
+	return s.ensureQuestions(ctx, userID, inputURL)
 }
 
 // ensureQuestions は、inputURL が指す記事に、問いを作った日時がなければ、問いを作り、その記事を返す。
 // 日時がもうあれば、何も作らずに、その記事を返す。
 // inputURL は整えたあとの値で、もう登録してあるものを渡す。
-func (s *Service) ensureQuestions(ctx context.Context, inputURL string) (Article, error) {
+func (s *Service) ensureQuestions(ctx context.Context, userID, inputURL string) (Article, error) {
 	registered, err := db.New(s.pool).GetRegisteredArticle(ctx, inputURL)
 	if err != nil {
 		return Article{}, err
@@ -113,7 +128,7 @@ func (s *Service) ensureQuestions(ctx context.Context, inputURL string) (Article
 
 	// 渡すのは、取得した本文ではなく、DB にある本文。引用が、DB の本文とずれないようにするため。
 	// 作れなかった理由を記事に残したときも、nil が返る
-	if err := s.maker.Make(ctx, registered.ID.String(), registered.Title, registered.Content); err != nil {
+	if err := s.maker.Make(ctx, userID, registered.ID.String(), registered.Title, registered.Content); err != nil {
 		return Article{}, err
 	}
 

@@ -51,7 +51,8 @@ func (h *LoginHandler) authenticate(r *http.Request) (string, error) {
 }
 
 // currentUserID は、r を送ってきた利用者の ID を返す。requireLogin を通した入り口の中でだけ使う。
-// 通し忘れた入り口では空文字になり、答えの Service が UUID として読めずに断るので、ほかの人の記録には触れない。
+// 通し忘れた入り口では空文字になり、答えの Service も、LLM を呼ぶ回数を数える係も、UUID として読めずに断る。
+// なので、ほかの人の記録には触れず、数えないまま LLM を呼ぶこともない。
 func currentUserID(r *http.Request) string {
 	userID, _ := r.Context().Value(userIDKey{}).(string)
 	return userID
