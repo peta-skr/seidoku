@@ -16,6 +16,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/admin"
 	"github.com/peta-skr/seidoku/backend/internal/answer"
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/httpapi"
@@ -91,9 +92,10 @@ func run() error {
 	// どちらもなくても、サーバーは起動する。記事を登録したときに、問いの生成が失敗する
 	generator := question.NewClaudeGenerator(anthropic.NewClient())
 	// 同じ limiter を2か所に渡す。service は記事を取りに行く前に確かめ、maker は LLM を呼ぶ直前に数える
-	limiter := quota.NewLimiter(pool, time.Now, quota.Config{MonthlyLimit: monthlyLimit, AdminGitHubID: adminID})
+	adminChecker := admin.NewChecker(adminID)
+	limiter := quota.NewLimiter(pool, time.Now, quota.Config{MonthlyLimit: monthlyLimit, Admin: adminChecker})
 	maker := question.NewMaker(generator, pool, limiter)
-	service := article.NewService(pool, fetcher, maker, limiter)
+	service := article.NewService(pool, fetcher, maker, limiter, adminChecker)
 	reader := question.NewReader(pool)
 	h := httpapi.NewArticleHandler(service, reader)
 
@@ -174,8 +176,8 @@ func monthlyCallLimit() (int64, error) {
 	return limit, nil
 }
 
-// adminGitHubID は、運営者の GitHub の ID を、環境変数 ADMIN_GITHUB_ID から読む。この人だけは、1日の上限に入れない。
-// なければ 0 を返す。0 は運営者がいないことを表し、全員に1日の上限がかかる。
+// adminGitHubID は、運営者の GitHub の ID を、環境変数 ADMIN_GITHUB_ID から読む。この人だけは、1日の上限に入れず、どのサイトの記事でも登録できる。
+// なければ 0 を返す。0 は運営者がいないことを表し、全員に1日の上限と、サイトの制限がかかる。
 // ユーザー名を書いたときのように、正の整数として読めない値は、エラーにする。
 func adminGitHubID() (int64, error) {
 	value := os.Getenv("ADMIN_GITHUB_ID")

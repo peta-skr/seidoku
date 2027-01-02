@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"syscall"
 	"time"
 )
@@ -36,6 +37,7 @@ type FetchResult struct {
 const (
 	fetchTimeoutSec    = 10
 	fetchLimitSizeByte = 5 * 1024 * 1024
+	fetchMaxRedirects  = 10 // 転送をたどる回数の上限。http.Client が、何も指定しないときに使う数と同じ
 	fetchUserAgent     = "seidoku/0.1 (+https://github.com/peta-skr/seidoku)"
 )
 
@@ -185,13 +187,26 @@ func isBlockedAddr(addr netip.Addr) bool {
 		cgnatPrefix.Contains(addr)
 }
 
+// redirectRefusedError は、転送先を確かめる関数が返したエラーを包む。
+// transportError が、つながらなかったときのエラーと見分けるのに使う。
+type redirectRefusedError struct {
+	err error
+}
+
+func (e *redirectRefusedError) Error() string {
+	return e.err.Error()
+}
+
 // Fetch は rawURL のページを取得して、記事の題と本文を返す。
 // rawURL は利用者が入力したままの URL を渡す（整える前のもの）。
+//
+// checkRedirect は、転送されるたびに、次の URL につなぐ前に呼ばれる。エラーを返すと、つながずにやめて、そのエラーを返す。
+// 最初の rawURL では呼ばれない。nil なら、どこへ転送されても、たどる。
 //
 // 利用者に理由を見せられる失敗は *FetchError で返す。
 // ctx がキャンセルされたときは、見せる相手がいないので *FetchError にせず、
 // errors.Is(err, context.Canceled) が真になるエラーをそのまま返す。
-func (f *Fetcher) Fetch(ctx context.Context, rawURL string) (FetchResult, error) {
+func (f *Fetcher) Fetch(ctx context.Context, rawURL string, checkRedirect func(next *url.URL) error) (FetchResult, error) {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -200,7 +215,23 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string) (FetchResult, error)
 
 	req.Header.Set("User-Agent", f.userAgent)
 
-	resp, err := f.client.Do(req)
+	// 転送先の確かめ方は呼ぶたびに違うので、client を写して入れる。接続を持つ Transport は、写しても同じものを使い回す
+	client := *f.client
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		// CheckRedirect を入れると、標準の回数の上限がなくなるので、ここで止める
+		if len(via) >= fetchMaxRedirects {
+			return fmt.Errorf("stopped after %d redirects", fetchMaxRedirects)
+		}
+		if checkRedirect == nil {
+			return nil
+		}
+		if err := checkRedirect(req.URL); err != nil {
+			return &redirectRefusedError{err: err}
+		}
+		return nil
+	}
+
+	resp, err := client.Do(req)
 	if err != nil {
 		return FetchResult{}, transportError(err)
 	}
@@ -280,6 +311,12 @@ func transportError(err error) error {
 	// キャンセルは利用者に見せる失敗ではないので、そのまま返す
 	if errors.Is(err, context.Canceled) {
 		return err
+	}
+
+	// 転送先を確かめる関数が断った。通信の失敗ではないので、もとのエラーをそのまま返す
+	var refused *redirectRefusedError
+	if errors.As(err, &refused) {
+		return refused.err
 	}
 
 	// つなぐ直前に checkAddr が断った

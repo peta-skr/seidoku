@@ -60,7 +60,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		got, err := f.Fetch(ctx, srv.URL)
+		got, err := f.Fetch(ctx, srv.URL, nil)
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}
@@ -105,7 +105,7 @@ func TestFetch(t *testing.T) {
 
 				f := newTestFetcher()
 
-				_, err := f.Fetch(ctx, srv.URL)
+				_, err := f.Fetch(ctx, srv.URL, nil)
 				if err == nil {
 					t.Fatal("err = nil, want *FetchError")
 				}
@@ -158,7 +158,7 @@ func TestFetch(t *testing.T) {
 
 				f := newTestFetcher()
 
-				_, err := f.Fetch(ctx, srv.URL)
+				_, err := f.Fetch(ctx, srv.URL, nil)
 
 				if tt.wantOK {
 					if err != nil {
@@ -198,7 +198,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -241,7 +241,7 @@ func TestFetch(t *testing.T) {
 				f := newTestFetcher()
 				f.limitSize = tt.limitSize
 
-				_, err := f.Fetch(ctx, srv.URL)
+				_, err := f.Fetch(ctx, srv.URL, nil)
 
 				if tt.wantOK {
 					if err != nil {
@@ -284,7 +284,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		got, err := f.Fetch(ctx, srv.URL+"/old")
+		got, err := f.Fetch(ctx, srv.URL+"/old", nil)
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}
@@ -310,7 +310,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}
@@ -331,7 +331,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		_, err := f.Fetch(ctx, url)
+		_, err := f.Fetch(ctx, url, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -358,7 +358,7 @@ func TestFetch(t *testing.T) {
 		f := newTestFetcher()
 		f.client.Timeout = 50 * time.Millisecond
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -390,7 +390,7 @@ func TestFetch(t *testing.T) {
 		f := newTestFetcher()
 		f.client.Timeout = 50 * time.Millisecond
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -420,7 +420,7 @@ func TestFetch(t *testing.T) {
 
 		f := newTestFetcher()
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want context.Canceled")
 		}
@@ -604,7 +604,7 @@ func TestFetchBlockedAddress(t *testing.T) {
 		// httptest のサーバーは 127.0.0.1 に立つので、断られる
 		f := NewFetcher()
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -634,7 +634,7 @@ func TestFetchBlockedAddress(t *testing.T) {
 
 		// URL のホスト名ではなく、名前解決のあとの IP を見ていることを確かめる。
 		// localhost は 127.0.0.1（と ::1）に解決される
-		_, err := f.Fetch(ctx, strings.Replace(srv.URL, "127.0.0.1", "localhost", 1))
+		_, err := f.Fetch(ctx, strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -665,7 +665,7 @@ func TestFetchBlockedAddress(t *testing.T) {
 		// 転送先の 10.0.0.1 はプライベートなので、本番の判定で断られる
 		f := newTestFetcher()
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}
@@ -696,7 +696,7 @@ func TestFetchBlockedAddress(t *testing.T) {
 		f := NewFetcher()
 		f.isBlocked = nil
 
-		_, err := f.Fetch(ctx, srv.URL)
+		_, err := f.Fetch(ctx, srv.URL, nil)
 		if err == nil {
 			t.Fatal("err = nil, want *FetchError")
 		}

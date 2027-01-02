@@ -169,6 +169,9 @@ var (
 	apiErrTooLarge        = apiError{http.StatusUnprocessableEntity, "too_large", "ページが大きすぎるため、登録できません。"}
 	apiErrContentNotFound = apiError{http.StatusUnprocessableEntity, "content_not_found", "ページから記事の本文を見つけられませんでした。"}
 
+	// 登録できるページではない（422）。サイトが違うときも、記事でないページのときも、これになる
+	apiErrPageNotAllowed = apiError{http.StatusUnprocessableEntity, "page_not_allowed", "今登録できるのは、Zenn と Qiita の記事のページだけです。記事を開いて、その URL を入れてください。"}
+
 	// LLM を呼ぶ回数の上限に達した（429）。時間がたつと、また登録できる
 	apiErrDailyLimit   = apiError{http.StatusTooManyRequests, "daily_limit_reached", "今日登録できるのは、3回までです。日本時間の0時を過ぎると、また登録できます。"}
 	apiErrMonthlyLimit = apiError{http.StatusTooManyRequests, "monthly_limit_reached", "今月は、全員で登録できる回数の上限に達しました。来月になると、また登録できます。記事を読むことと、答えることは、そのままできます。"}
@@ -436,6 +439,10 @@ func newRegisterError(err error) apiError {
 
 	if errors.Is(err, urlnorm.ErrInvalidURL) {
 		return apiErrInvalidURL
+	}
+
+	if errors.Is(err, article.ErrPageNotAllowed) {
+		return apiErrPageNotAllowed
 	}
 
 	if errors.Is(err, quota.ErrDailyLimit) {

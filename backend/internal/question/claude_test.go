@@ -334,7 +334,7 @@ func TestGenerateNoResponse(t *testing.T) {
 		url, _ := newHangingServer(t)
 
 		// 返事が来ないので、Generate が自分の期限（timeLimit）で待つのをやめる。
-		// 既定の120秒を待たずに済むよう、期限を 50 ミリ秒に書き換える
+		// 既定の100秒を待たずに済むよう、期限を 50 ミリ秒に書き換える
 		g := newTestGeneratorFor(url)
 		g.timeLimit = 50 * time.Millisecond
 
@@ -547,6 +547,16 @@ func TestGenerateRequest(t *testing.T) {
 			t.Errorf("output_config.effort = %q, want %q", got, want)
 		}
 	})
+}
+
+// 15（Issue #66 の PR 5）問いを作るのを待つのは、100秒まで。
+// 公開するときに使う Vercel は120秒までしか待たない。記事の取得の10秒と合わせて、それに収まる長さにしてある。
+func TestDefaultTimeLimit(t *testing.T) {
+	g := newTestGenerator(t, http.StatusOK, "")
+
+	if want := 100 * time.Second; g.timeLimit != want {
+		t.Errorf("timeLimit = %v, want %v", g.timeLimit, want)
+	}
 }
 
 // sentRequest は、Generate を1回呼び、偽の API サーバーに届いた要求の本文（JSON）を返す。

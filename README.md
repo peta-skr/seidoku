@@ -185,7 +185,9 @@ npm ci
 npm run dev
 ```
 
-記事を登録すると、本物の Claude の API を呼んで問いを作る。サーバーを起動する端末に `ANTHROPIC_API_KEY` が要る（なければ `ant auth login` のサインインを使う）。数十秒かかり、記事1本で 0.07〜0.19 ドルほどの費用がかかる。
+記事を登録すると、本物の Claude の API を呼んで問いを作る。サーバーを起動する端末に `ANTHROPIC_API_KEY` が要る（なければ `ant auth login` のサインインを使う）。数十秒かかり、記事1本で 0.04〜0.09 ドルほどの費用がかかる。
+
+登録できるのは、Zenn の記事だけ。ほかのサイトの記事も試すときは、`.env` の `ADMIN_GITHUB_ID` に、自分の GitHub の ID（番号）を入れる。
 
 マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) に、画面の動かし方は [frontend/README.md](frontend/README.md) にある。
 

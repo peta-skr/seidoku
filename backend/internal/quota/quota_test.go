@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/peta-skr/seidoku/backend/internal/admin"
 	"github.com/peta-skr/seidoku/backend/internal/testdb"
 )
 
@@ -37,8 +38,8 @@ func newFixture(t *testing.T) *fixture {
 // limiter は、月の上限と運営者の ID を決めて、f の DB と時計を使う Limiter を返す。
 func (f *fixture) limiter(monthlyLimit, adminGitHubID int64) *Limiter {
 	return NewLimiter(f.pool, func() time.Time { return f.now }, Config{
-		MonthlyLimit:  monthlyLimit,
-		AdminGitHubID: adminGitHubID,
+		MonthlyLimit: monthlyLimit,
+		Admin:        admin.NewChecker(adminGitHubID),
 	})
 }
 

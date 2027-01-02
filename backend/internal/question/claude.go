@@ -39,8 +39,9 @@ const (
 	// 出力の上限は、この深さで測った数字が根拠。モデルを変えたときに深さだけが勝手に変わらないよう、明示で書く
 	defaultEffort = anthropic.OutputConfigEffortMedium
 	// defaultTimeLimit は、Generate の1回を待つ長さ。SDK の自動のやり直しも、この中に入る。
-	// 本物の API で測って決めた。測った中でいちばん遅かった回（53秒）の、約2倍にあたる
-	defaultTimeLimit = 120 * time.Second
+	// 公開するときに使う Vercel は、Go の返事を120秒までしか待たない。記事の取得（10秒まで）と合わせて、それに収まる長さにする。
+	// 本物の API で測った中で、いちばん遅かった回は59秒
+	defaultTimeLimit = 100 * time.Second
 )
 
 // stopReasonSchemaEnforcementFailed は、返事がスキーマに合わなかったときの stop_reason。
