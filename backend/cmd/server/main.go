@@ -16,7 +16,9 @@ import (
 	"github.com/peta-skr/seidoku/backend/internal/answer"
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/httpapi"
+	"github.com/peta-skr/seidoku/backend/internal/login"
 	"github.com/peta-skr/seidoku/backend/internal/question"
+	"github.com/peta-skr/seidoku/backend/internal/session"
 )
 
 func main() {
@@ -36,6 +38,13 @@ func run() error {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return errors.New("DATABASE_URL is not set")
+	}
+	// GitHub に seidoku を登録したときに決まる3つ。ないまま起動すると、だれかがログインするまで気づけないので、起動を失敗にする
+	githubClientID := os.Getenv("GITHUB_CLIENT_ID")
+	githubClientSecret := os.Getenv("GITHUB_CLIENT_SECRET")
+	githubRedirectURL := os.Getenv("GITHUB_REDIRECT_URL")
+	if githubClientID == "" || githubClientSecret == "" || githubRedirectURL == "" {
+		return errors.New("GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and GITHUB_REDIRECT_URL must be set")
 	}
 	addr := os.Getenv("ADDR")
 	if addr == "" {
@@ -77,7 +86,13 @@ func run() error {
 	// 読みながら書いた答えの入り口
 	answerHandler := httpapi.NewAnswerHandler(answer.NewService(pool))
 
-	httpapi.RegisterRoutes(mux, h, answerHandler, writesOpen())
+	// ログインとログアウトの入り口
+	loginHandler := httpapi.NewLoginHandler(
+		login.NewService(pool, githubClientID, githubClientSecret, githubRedirectURL),
+		session.NewService(pool, time.Now),
+	)
+
+	httpapi.RegisterRoutes(mux, h, answerHandler, loginHandler, writesOpen())
 
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{

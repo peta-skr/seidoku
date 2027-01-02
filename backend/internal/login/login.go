@@ -31,7 +31,8 @@ type Service struct {
 
 // NewService は、pool を使う Service を返す。
 // clientID と clientSecret は、GitHub に seidoku を登録したときにもらうもの。
-func NewService(pool *pgxpool.Pool, clientID, clientSecret string) *Service {
+// redirectURL は、GitHub の画面が終わったあとに戻ってくる URL。GitHub に登録したものと同じにする。
+func NewService(pool *pgxpool.Pool, clientID, clientSecret, redirectURL string) *Service {
 	// GitHub は、clientID と clientSecret を本文で受け取る。
 	// 教えておかないと、ライブラリは送り方を探るために、失敗したときにもう一度送る
 	endpoint := github.Endpoint
@@ -45,6 +46,8 @@ func NewService(pool *pgxpool.Pool, clientID, clientSecret string) *Service {
 			ClientID:     clientID,
 			ClientSecret: clientSecret,
 			Endpoint:     endpoint,
+			// 入れておくと、GitHub の画面へ送るときと、コードを引き換えるときの両方に付く
+			RedirectURL: redirectURL,
 		},
 		client: &http.Client{
 			Timeout: githubTimeout,

@@ -12,6 +12,8 @@ seidoku の API サーバー（Go）。構成と道具を選んだ理由は [ADR
 | `internal/article/` | 記事の取得（ページを取り、本文を Markdown 風の文字列にする）と、登録、読み出し |
 | `internal/question/` | 問いの生成（Claude の API を呼んで、問いの候補を受け取る）、検証（引用を本文と照らす）、保存と、この3つをつなぐ流れ。保存した問い、要点、根拠の読み出し。プロンプトとスキーマも、ここにある |
 | `internal/answer/` | 利用者が読みながら書いた答えの記録と、読み出し |
+| `internal/login/` | GitHub に聞いて、ログインした人がどの利用者かを決める |
+| `internal/session/` | ログインの状態を DB に持つ。作る、確かめる、無効にする |
 | `internal/httpapi/` | HTTP の入り口（ハンドラ）。結果とエラーを、JSON の応答に直す |
 | `migrations/` | goose のマイグレーション（SQL）。sqlc もここをスキーマとして読む |
 | `internal/db/queries/` | sqlc に渡すクエリ（SQL） |
@@ -41,8 +43,9 @@ go test ./...
 # 使っている部品に、知られている弱点がないかを調べる（CI でも、PR のときと毎週月曜に流れる）
 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
-# サーバーを起動する
-WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
+# サーバーを起動する。先に、.env を作っておく（下の「GitHub でのログイン」）
+set -a; . ../.env; set +a
+WRITES_OPEN=true go run ./cmd/server
 ```
 
 書き込む入り口（記事の登録と、答えの記録）は、`WRITES_OPEN=true` を付けたときだけ開く。付けないと 403 を返す。公開するサーバーで設定を忘れても、閉じたままになるようにするため。
@@ -50,6 +53,26 @@ WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidok
 記事を登録すると、本物の Claude の API を呼んで問いを作る。クレジットを使う。認証は、下の「問いの生成を測る」と同じ。キーもサインインもなくても、サーバーは起動する。
 
 接続先は `.env.example` にある。テストは `TEST_DATABASE_URL` があればそこに、なければ compose のテスト用 DB につなぐ。
+
+## GitHub でのログイン
+
+サーバーは、次の3つの環境変数がないと起動しない。
+
+| 環境変数 | 値 |
+|---|---|
+| `GITHUB_CLIENT_ID` | GitHub に登録したときに出る ID |
+| `GITHUB_CLIENT_SECRET` | GitHub に登録したときに作る Secret。パスワードと同じ扱いにする |
+| `GITHUB_REDIRECT_URL` | GitHub から戻ってくる URL。手元では `http://localhost:3000/api/login/callback` |
+
+手元で使うものは、次の手順で用意する。公開するサーバーの分は、別に登録する。
+
+1. リポジトリの直下で、`cp .env.example .env` を流す。`.env` は git に入らない
+2. GitHub の Settings → Developer settings → OAuth Apps で、新しいアプリを登録する
+   - Homepage URL：`http://localhost:3000`
+   - Authorization callback URL：`http://localhost:3000/api/login/callback`
+3. 出てきた Client ID と、「Generate a new client secret」で作った Secret を、`.env` に書く
+
+戻ってくる URL が 8080 ではなく 3000 なのは、ブラウザは Next.js とだけ話し、Next.js が `/api/...` を Go に流すため。ログインを試すときは、画面のサーバーも立てておく。
 
 ## 問いの生成を測る
 

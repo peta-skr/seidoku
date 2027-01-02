@@ -3,6 +3,7 @@ package login
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -31,7 +32,7 @@ func TestFetchGithubUser(t *testing.T) {
 
 		ctx := t.Context()
 
-		s := NewService(nil, "test-client-id", "test-client-secret")
+		s := NewService(nil, "test-client-id", "test-client-secret", testRedirectURL)
 		s.githubURL = srv.URL
 
 		id, name, err := s.fetchGithubUser(ctx, "test-token")
@@ -74,7 +75,7 @@ func TestFetchGithubUser(t *testing.T) {
 
 				ctx := t.Context()
 
-				s := NewService(nil, "test-client-id", "test-client-secret")
+				s := NewService(nil, "test-client-id", "test-client-secret", testRedirectURL)
 				s.githubURL = srv.URL
 
 				id, name, err := s.fetchGithubUser(ctx, "test-token")
@@ -98,6 +99,10 @@ func TestExchangeCode(t *testing.T) {
 				t.Errorf("code_verifier = %q, want %q", got, want)
 			}
 
+			if got, want := r.PostFormValue("redirect_uri"), testRedirectURL; got != want {
+				t.Errorf("redirect_uri = %q, want %q", got, want)
+			}
+
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(githubTestTokenJSON))
@@ -106,7 +111,7 @@ func TestExchangeCode(t *testing.T) {
 
 		ctx := t.Context()
 
-		s := NewService(nil, "test-client-id", "test-client-secret")
+		s := NewService(nil, "test-client-id", "test-client-secret", testRedirectURL)
 		s.oauth.Endpoint.TokenURL = srv.URL
 
 		got, err := s.exchangeCode(ctx, "test-code", "test-verifier")
@@ -147,12 +152,19 @@ func TestExchangeCode(t *testing.T) {
 
 				ctx := t.Context()
 
-				s := NewService(nil, "test-client-id", "test-client-secret")
+				s := NewService(nil, "test-client-id", "test-client-secret", testRedirectURL)
 				s.oauth.Endpoint.TokenURL = srv.URL
 
 				got, err := s.exchangeCode(ctx, "test-code", "test-verifier")
 				if err == nil {
-					t.Errorf("access token = %q, err = nil, want an error", got)
+					t.Fatalf("access token = %q, err = nil, want an error", got)
+				}
+
+				// 22 エラーの文はログに書くので、アクセストークン、コード、PKCE の文字列が入っていてはいけない
+				for _, secret := range []string{"test-token", "test-code", "test-verifier"} {
+					if strings.Contains(err.Error(), secret) {
+						t.Errorf("エラーの文に %q が入っている: %v", secret, err)
+					}
 				}
 
 				// NewService で AuthStyle を決めていないと、ライブラリが送り方を変えて、もう一度送る

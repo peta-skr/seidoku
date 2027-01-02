@@ -13,6 +13,7 @@
 - 更新：2026年12月26日（`users` と `question_answers` のマイグレーションを書いて、フェーズ1の利用者の入れ方、答えが空の行を断る制約、問いや利用者を消したときの扱いを決めた。途中まで埋めた答えはブラウザに持つと決めた）
 - 更新：2026年12月30日（記事に、ジャンル（`genre`）を持たせると決めた。問いを作るときに、LLM が一覧から選ぶ）
 - 更新：2026年12月31日（`sessions` のマイグレーションを書いて、ログインの状態の持ち方、印はハッシュだけを置く、期限が切れた行は消さずに残す、と決めた）
+- 更新：2027年1月2日（`users` に GitHub の ID とユーザー名を足して、同じ人かは ID で見分ける、ユーザー名は一意にしない、と決めた）
 - 状態：決定
 - 関連：[フェーズ1の範囲](phase1-scope.md)、[ADR 0001](adr/0001-scheduling.md)、[ADR 0003](adr/0003-question-generation-llm.md)、[企画メモ 6.3](../portfolio-plan.md)
 
@@ -150,7 +151,7 @@ self_report           自己申告
 
 ## 3. テーブルの一覧
 
-ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。`sessions` の定義は、[`backend/migrations/00006_create_sessions.sql`](../backend/migrations/00006_create_sessions.sql) にある。
+ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。`users` の `github_id` と `github_login` は、[`backend/migrations/00007_add_users_github.sql`](../backend/migrations/00007_add_users_github.sql) で足した。`sessions` の定義は、[`backend/migrations/00006_create_sessions.sql`](../backend/migrations/00006_create_sessions.sql) にある。
 
 | テーブル              | 1章での呼び方              | 1行が表すもの                                      |
 | --------------------- | -------------------------- | -------------------------------------------------- |
@@ -194,6 +195,8 @@ erDiagram
 
     users {
         uuid id PK
+        bigint github_id UK "GitHub の ID"
+        text github_login "GitHub のユーザー名"
     }
     sessions {
         text token_hash PK "印のハッシュ"
@@ -277,6 +280,14 @@ erDiagram
 フェーズ1の利用者：
 
 - 利用者は1人だけなので、マイグレーションで `users` に1行を入れておく。ID は決まった値にし、API は、いつもその利用者として記録する
+
+GitHub でログインした利用者：
+
+- `users` に、GitHub の ID（`github_id`）とユーザー名（`github_login`）を持つ。初めてログインしたときに1行増える
+- 前に来た人と同じかは、`github_id` だけで見分ける。ユーザー名はあとから変えられ、空いた名前を別の人が取ることがあるので、名前で見分けると、前の人のアカウントに入れてしまう
+- `github_id` は一意にする。探すのと作るのを1つの SQL（`INSERT ... ON CONFLICT`）でして、同時に2回ログインしても1人しか増えないようにする
+- `github_login` は一意にしない。ログインするたびに、新しいものに書き換える
+- フェーズ1の利用者には GitHub の ID がないので、どちらも空のままにする
 
 記事を消したときの扱い：
 

@@ -15,6 +15,9 @@ import (
 
 // テストケースの一覧は Issue #66 にある。サブテストの名前の先頭の番号は、その一覧の番号。
 
+// testRedirectURL は、GitHub から戻ってくる URL。
+const testRedirectURL = "https://seidoku.example/api/login/callback"
+
 // loginConcurrentRounds は、同時に呼ぶテストをくり返す回数。
 // 2つがちょうど重なるかは運なので、1回だけだと、間違ったコードでも通ることがある。
 const loginConcurrentRounds = 20
@@ -46,7 +49,7 @@ func selectGithubLogin(t *testing.T, ctx context.Context, pool *pgxpool.Pool, us
 func TestFindOrCreateUser(t *testing.T) {
 	t.Run("9 初めての人は、利用者が一人増える", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		beforeCount := countUsers(t, ctx, pool)
@@ -71,7 +74,7 @@ func TestFindOrCreateUser(t *testing.T) {
 
 	t.Run("10 2回目の人は、利用者が増えず、前と同じ人になる", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		first, err := s.findOrCreateUser(ctx, 1, "test")
@@ -99,7 +102,7 @@ func TestFindOrCreateUser(t *testing.T) {
 
 	t.Run("11 利用者が2人いるとき、GitHub が返した ID の人としてログインする", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		userA, err := s.findOrCreateUser(ctx, 1, "a")
@@ -136,7 +139,7 @@ func TestFindOrCreateUser(t *testing.T) {
 
 	t.Run("12 ユーザー名を変えた人も、利用者が増えず、前と同じ人になる。github_login は、新しい名前に変わる", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		user, err := s.findOrCreateUser(ctx, 1, "test")
@@ -172,7 +175,7 @@ func TestFindOrCreateUser(t *testing.T) {
 	// DB には前の人の古い名前が残っているので、名前で探すコードだと、別の人が前の人としてログインしてしまう。
 	t.Run("13 空いたユーザー名を取った別の人は、新しい利用者になる", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		oldUser, err := s.findOrCreateUser(ctx, 1, "test")
@@ -200,7 +203,7 @@ func TestFindOrCreateUser(t *testing.T) {
 
 	t.Run("14 初めての人が、2つのタブで同時にログインしても、増える利用者は1人だけで、どちらのタブもログインできる", func(t *testing.T) {
 		pool := testdb.New(t)
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		ctx := t.Context()
 
 		for i := range loginConcurrentRounds {
@@ -251,7 +254,7 @@ func TestAuthURL(t *testing.T) {
 		challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 	)
 
-	s := NewService(nil, "test-client-id", "test-client-secret")
+	s := NewService(nil, "test-client-id", "test-client-secret", testRedirectURL)
 
 	got, err := url.Parse(s.AuthURL("test-state", verifier))
 	if err != nil {
@@ -269,6 +272,7 @@ func TestAuthURL(t *testing.T) {
 	want := url.Values{
 		"response_type":         {"code"},
 		"client_id":             {"test-client-id"},
+		"redirect_uri":          {testRedirectURL},
 		"state":                 {"test-state"},
 		"code_challenge":        {challenge},
 		"code_challenge_method": {"S256"},
@@ -310,7 +314,7 @@ func TestLogin(t *testing.T) {
 		pool := testdb.New(t)
 		ctx := t.Context()
 
-		s := NewService(pool, "test-client-id", "test-client-secret")
+		s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 		s.oauth.Endpoint.TokenURL = srv.URL + "/token"
 		s.githubURL = srv.URL + "/user"
 
@@ -362,7 +366,7 @@ func TestLogin(t *testing.T) {
 				pool := testdb.New(t)
 				ctx := t.Context()
 
-				s := NewService(pool, "test-client-id", "test-client-secret")
+				s := NewService(pool, "test-client-id", "test-client-secret", testRedirectURL)
 				s.oauth.Endpoint.TokenURL = srv.URL + "/token"
 				s.githubURL = srv.URL + "/user"
 

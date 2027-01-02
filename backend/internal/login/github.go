@@ -67,6 +67,12 @@ func (s *Service) exchangeCode(ctx context.Context, code, verifier string) (stri
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.client)
 	token, err := s.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
+		// このエラーの文には、GitHub の返事の本文が丸ごと入ることがある。
+		// アクセストークンがログに残らないように、元のエラーは包まず、ステータスとエラーの種類だけを伝える
+		var retrieveErr *oauth2.RetrieveError
+		if errors.As(err, &retrieveErr) {
+			return "", fmt.Errorf("exchange code: status = %d, error = %q", retrieveErr.Response.StatusCode, retrieveErr.ErrorCode)
+		}
 		return "", fmt.Errorf("exchange code: %w", err)
 	}
 
