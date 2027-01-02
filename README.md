@@ -160,8 +160,13 @@ go tool goose -dir migrations postgres "postgres://seidoku:seidoku@localhost:543
 # テスト
 go test ./...
 
+# 設定のファイルを作る。GitHub でのログインに使う GITHUB_CLIENT_ID と GITHUB_CLIENT_SECRET は、自分で埋める。
+# もらい方は backend/README.md の「GitHub でのログイン」にある。空のままだと、サーバーは起動しない
+cp ../.env.example ../.env
+
 # サーバーを起動する。WRITES_OPEN=true を付けないと、記事の登録と答えの記録を受け付けない
-WRITES_OPEN=true DATABASE_URL="postgres://seidoku:seidoku@localhost:54320/seidoku?sslmode=disable" go run ./cmd/server
+set -a; . ../.env; set +a
+WRITES_OPEN=true go run ./cmd/server
 
 # 別の端末で確かめる。ok と返る
 curl http://localhost:8080/healthz

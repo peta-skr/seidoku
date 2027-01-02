@@ -17,7 +17,7 @@ const routesTestRegisterBody = `{"url": "https://example.com/article"}`
 // ハンドラを直接呼ぶと、閉じていても動いてしまうので、必ず mux を通す。
 func serveRoutes(articles *fakeArticleService, answers *fakeAnswerService, open bool, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	RegisterRoutes(mux, NewArticleHandler(articles, &fakeQuestionService{}), NewAnswerHandler(answers), open)
+	RegisterRoutes(mux, NewArticleHandler(articles, &fakeQuestionService{}), NewAnswerHandler(answers), NewLoginHandler(&fakeLoginService{}, &fakeSessionService{}), open)
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
