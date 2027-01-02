@@ -135,7 +135,8 @@ func run() error {
 }
 
 // originOf は、rawURL のサイトの部分（https://example.com の形）を返す。
-// GitHub から戻ってくる URL は、利用者がブラウザで開くサイトの中にある。なので、サイトの場所は、別の環境変数にしなくても分かる。
+// GITHUB_REDIRECT_URL は、ログインのあとにブラウザが戻ってくる、このサイトの URL。
+// その前半が、利用者が開いているサイトの住所になるので、別の環境変数を足さなくて済む。
 func originOf(rawURL string) (string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {

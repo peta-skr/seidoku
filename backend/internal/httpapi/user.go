@@ -67,6 +67,7 @@ type meResponse struct {
 // ログインしていないときも、401 ではなく 200 で返す。ログインしないで見ているのは、失敗ではないため。
 // DB の失敗は 500 で返す。同じにすると、DB が少し止まっただけで、全員がログアウトしたように見える。
 func (h *LoginHandler) Me(w http.ResponseWriter, r *http.Request) {
+	// ログインしていなければ、user_id は null のまま返す
 	var res meResponse
 
 	userID, err := h.authenticate(r)
