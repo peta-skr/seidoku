@@ -29,7 +29,8 @@ type ClaudeGenerator struct {
 }
 
 const (
-	defaultModel = "claude-opus-5-6"
+	// defaultModel は、問いを作るモデル。費用を抑えて、1人が登録できる回数を増やすために選んだ（ADR 0003）
+	defaultModel = "claude-sonnet-5-6"
 	// defaultOutputLimit は出力の上限（トークン数）。モデルが考える分（thinking）もこの中に入る。
 	// 本物の API で測って決めた。測った中でいちばん多かった回（6312 トークン）の、約2.5倍にあたる。
 	// くわしい理由は docs/adr/0003-question-generation-llm.md にある

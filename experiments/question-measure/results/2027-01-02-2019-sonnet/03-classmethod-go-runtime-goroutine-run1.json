@@ -1,0 +1,225 @@
+{
+  "id": "03",
+  "slug": "classmethod-go-runtime-goroutine",
+  "run": 1,
+  "url": "https://dev.classmethod.jp/articles/go-runtime-goroutine/",
+  "final_url": "https://dev.classmethod.jp/articles/go-runtime-goroutine/",
+  "title": "Go runtime の goroutine の動きを覗いてみた",
+  "content_chars": 7132,
+  "content_sha256": "5584eb6a9102e226d9b9abb495ed941abb9b60d05b687a77933a0e761b67784e",
+  "started_at": "2027-01-02T20:19:16.0541269+09:00",
+  "elapsed_sec": 15.3374721,
+  "sent": {
+    "model": "claude-sonnet-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CidVuZDco8tpnpDf6zNYQ",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 9227,
+    "output_tokens": 2608,
+    "thinking_tokens": 1203,
+    "usage": {
+      "input_tokens": 9227,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 2608,
+      "output_tokens_details": {
+        "thinking_tokens": 1203
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "Go で GOMAXPROCS が 1 のとき、I/O のような待ちが中心の goroutine を2つ起動しても、待ち時間が単純に足し合わされないのは、スケジューラがどう動くからですか？",
+        "key_points": [
+          "ある goroutine がブロックすると、P は待ちに入った OS スレッドを切り離し、空いている別のスレッドと結び付く。",
+          "それにより P は先の待ちが終わるのを待たずに次の goroutine を実行できるので、2つの待ち時間が重なって進む。"
+        ],
+        "evidence": [
+          {
+            "quote": "GがブロックされるとPは現在のMをデタッチし、空いているMを新たにアタッチします。これによりブロック中でも、キューに溜まっている次のGの実行を継続できます。",
+            "heading": "goroutineにおける 3つの概念 GMP",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "PはMが待機中になった時、空いているMで次のタスクを実行します。そのため、GOMAXPROCSの数は関係なく並行して処理を進めることができ、実行時間には差が生まれないという結果になりました。",
+            "heading": "I/O処理の場合",
+            "supports": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Go で待ちが発生せず CPU を使い続ける goroutine を2つ実行する場合、複数コアのマシンで GOMAXPROCS を 1 から 2 に変えると、実行時間はどう変わり、それはなぜですか？",
+        "key_points": [
+          "実行時間はおよそ半分になる。",
+          "P が1つだと、待ちによる空きがないまま2つの処理を交互に進めるため、両方の処理時間の合計がかかる。",
+          "P が2つだと、それぞれの P が1つずつ goroutine を受け持ち、同時に並列実行できる。"
+        ],
+        "evidence": [
+          {
+            "quote": "CPU処理の場合は、GOMAXPROCSの数に応じて約半分になりました。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "CPU処理は、I/O処理とは違い待機状態が発生しないため、GOMAXPROCS が1の場合は 2つのタスクを交互に実行します。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "GOMAXPROCS が2の場合はPが2つ存在し、それぞれがGを実行するため、実行時間は半分になったということです。",
+            "heading": "CPU処理の場合",
+            "supports": [
+              1,
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "Go で P が2つあり、CPU を使い続ける goroutine を2つ実行しているとき、ある goroutine を担当する P が途中で入れ替わることも、入れ替わらないこともあるのはなぜですか？",
+        "key_points": [
+          "プリエンプションで中断された goroutine は、元の P のローカルキューではなくグローバルキューに入る。",
+          "どの P がグローバルキューから先に取り出すかはタイミング次第なので、元の P が再び取ることも、別の P が取ることもある。"
+        ],
+        "evidence": [
+          {
+            "quote": "プリエンプションが発生すると、GはPのローカルキューではなくグローバルキューに入ります。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "空になったPはグローバルキューからGを探しにいきますが、どのPが先に取得するかはタイミング次第です。そのため、同じPが同じGを再取得することもあれば、別のPが取得して入れ替わることもあります。",
+            "heading": "go tool trace で GMP の動きを見てみる",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "Go",
+    "self_report": {
+      "unit_fit": "GMP モデルという1つの中心を検証と可視化で掘り下げた記事で、問いを作る範囲として適切だった。",
+      "difficulties": "time.Sleep で OS スレッドまで待機するという記事の説明は、実際の Go の挙動と異なる可能性があるが、本文だけを根拠にする方針に従い、記事の説明に沿って模範解答を作った。図の中身は抽出されていないため、本文の文章で説明できる範囲に限った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2025,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 5904,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 10203,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 3,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 7,
+    "quotes_exact": 7,
+    "quotes_loose": 7,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

@@ -1,0 +1,285 @@
+{
+  "id": "05",
+  "slug": "aws-timeouts-retries-jitter",
+  "run": 2,
+  "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+  "final_url": "https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter",
+  "title": "Timeouts, retries, and backoff with jitter | AWS Builder Center",
+  "content_chars": 14234,
+  "content_sha256": "957a1d34f27bca13db44bd7ebf1da8fe6bb8f1c9e695ebcf5c324fb362021f95",
+  "started_at": "2027-01-02T20:19:38.6455061+09:00",
+  "elapsed_sec": 20.1736319,
+  "sent": {
+    "model": "claude-sonnet-5-6",
+    "max_tokens": 16000,
+    "effort": "medium"
+  },
+  "got": {
+    "status": 200,
+    "request_id": "req_011CidVwD3j645KKr9z8aLvJ",
+    "stop_reason": "end_turn",
+    "stop_category": "",
+    "input_tokens": 8251,
+    "output_tokens": 3260,
+    "thinking_tokens": 1633,
+    "usage": {
+      "input_tokens": 8251,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 3260,
+      "output_tokens_details": {
+        "thinking_tokens": 1633
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "error": null,
+  "result": {
+    "questions": [
+      {
+        "body": "リモート呼び出しが失敗やタイムアウトになったとき、サーバーの負荷を別にしても、同じ要求を再送すると問題になる場合があるのはなぜか。また、安全に再送できるようにするには、APIをどう設計すべきか。",
+        "key_points": [
+          "失敗やタイムアウトが返っても相手側では処理が実行済みのことがあり、再送すると副作用が重複するおそれがある。",
+          "同じ要求が何度届いても副作用が一度だけになるように、APIを冪等に設計する。"
+        ],
+        "evidence": [
+          {
+            "quote": "The other problem with retries is that some remote calls have side effects. A timeout or failure doesn't necessarily mean that side effects haven't happened.",
+            "heading": "Failures Happen",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "If doing the side effects multiple times is undesirable, a best practice is designing APIs to be idempotent, meaning they can be safely retried.",
+            "heading": "Failures Happen",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "This guarantees that the side effects happen only once no matter how often you retry.",
+            "heading": "Retries and backoff",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "body": "サービス間のリモート呼び出しで、タイムアウト値が長すぎる場合と短すぎる場合には、それぞれどんな問題が起きるか。",
+        "key_points": [
+          "長すぎると、クライアントが待つ間も資源を占有し続けるため、タイムアウトを設ける効果が薄れる。",
+          "短すぎると、再試行される要求が増えすぎて、呼び出し先への通信量と遅延が増える。",
+          "短すぎると、呼び出し先がわずかに遅くなっただけで全要求が再試行され、全面停止に至るおそれがある。"
+        ],
+        "evidence": [
+          {
+            "quote": "Setting a timeout too high reduces its usefulness, because resources are still consumed while the client waits for the timeout.",
+            "heading": "Timeouts",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Increased traffic on the backend and increased latency because too many requests are retried.",
+            "heading": "Timeouts",
+            "supports": [
+              2
+            ]
+          },
+          {
+            "quote": "Increased small backend latency leading to a complete outage, because all requests start being retried.",
+            "heading": "Timeouts",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "何層にも重なったサービス呼び出しで、各層がそれぞれ独自に再試行していると、末端のデータベースが過負荷で失敗し始めたときに何が起きるか。また、再試行を最上位の層だけに任せる場合には、どんな代償があるか。",
+        "key_points": [
+          "各層の再試行回数が掛け合わされ、データベースへの負荷が層の数に応じて指数的に膨らむ。",
+          "膨らんだ負荷のために、データベースが回復しにくくなる。",
+          "最上位の層で再試行すると、下位の呼び出しで済ませた処理が無駄になり、効率が落ちることがある。"
+        ],
+        "evidence": [
+          {
+            "quote": "If each layer retries independently, the load on the database will increase 243x, making it unlikely to ever recover. This is because the retries at each layer multiply -- first three tries, then nine tries, and so on.",
+            "heading": "Retries and backoff",
+            "supports": [
+              1,
+              2
+            ]
+          },
+          {
+            "quote": "On the contrary, retrying at the highest layer of the stack may waste work from previous calls, which reduces efficiency.",
+            "heading": "Retries and backoff",
+            "supports": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "body": "過負荷や競合が原因で多くの呼び出しが失敗したとき、再試行までの待ち時間を延ばしていくだけでは、期待ほど効果が出ないことがあるのはなぜか。また、どう対処すればよいか。",
+        "key_points": [
+          "失敗した呼び出し同士が同じ時点まで待つと、再試行が一斉に重なり、再び競合や過負荷が起きる。",
+          "待ち時間にランダムなばらつきを加え、再試行の時刻を分散させる。"
+        ],
+        "evidence": [
+          {
+            "quote": "This is because of correlation. If all the failed calls back off to the same time, they cause contention or overload again when they are retried.",
+            "heading": "Jitter",
+            "supports": [
+              1
+            ]
+          },
+          {
+            "quote": "Jitter adds some amount of randomness to the backoff to spread the retries around in time.",
+            "heading": "Jitter",
+            "supports": [
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "not_generated_reason": "",
+    "genre": "分散システム",
+    "self_report": {
+      "unit_fit": "タイムアウト、再試行、ジッターという関連した仕組みを1つの主題として扱っており、分量も問いを作る範囲として適切だった。",
+      "difficulties": "中心となる論点が多いため、サーキットブレーカーとトークンバケットの比較や、定期処理のジッターを固定値にする理由は問いから外した。導入部と各節に同じ説明があるので、根拠の位置によって並び順が変わる点にも迷った。"
+    }
+  },
+  "questions": [
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 2242,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 3489,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 3,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 8462,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    },
+    {
+      "key_points": 2,
+      "unsupported_key_points": 0,
+      "first_quote_pos": 11385,
+      "quotes": [
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        },
+        {
+          "exact": true,
+          "loose": true,
+          "in_title": false,
+          "heading_found": true,
+          "heading_is_title": false,
+          "supports_in_range": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "questions": 4,
+    "key_points_out_of_range": 0,
+    "unsupported_key_points": 0,
+    "quotes": 10,
+    "quotes_exact": 10,
+    "quotes_loose": 10,
+    "quotes_in_title": 0,
+    "headings_not_found": 0,
+    "headings_are_title": 0,
+    "supports_out_of_range": 0,
+    "in_body_order": true
+  }
+}

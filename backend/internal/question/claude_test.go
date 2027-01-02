@@ -510,6 +510,23 @@ func TestGenerateRequest(t *testing.T) {
 		}
 	})
 
+	t.Run("モデルは、Claude Sonnet 5.6 で渡る", func(t *testing.T) {
+		body := sentRequest(t)
+
+		var req struct {
+			Model string `json:"model"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatalf("要求を JSON として読めない: %v\n%s", err, body)
+		}
+
+		// 期待値は、定数（defaultModel）を使わずに、文字で書く。月の上限の回数は、このモデルで測った費用が根拠なので、
+		// モデルを変えたときに、ここで落ちて気づけるようにする
+		if got, want := req.Model, "claude-sonnet-5-6"; got != want {
+			t.Errorf("model = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("考える深さ（effort）が、medium で渡る", func(t *testing.T) {
 		body := sentRequest(t)
 
