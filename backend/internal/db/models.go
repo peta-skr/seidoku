@@ -48,6 +48,12 @@ type KeyPoint struct {
 	Body       string
 }
 
+type LlmCall struct {
+	ID       pgtype.UUID
+	UserID   pgtype.UUID
+	CalledAt pgtype.Timestamptz
+}
+
 type Question struct {
 	ID        pgtype.UUID
 	ArticleID pgtype.UUID

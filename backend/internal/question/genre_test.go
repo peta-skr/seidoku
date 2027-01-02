@@ -44,7 +44,7 @@ func TestMakeGenre(t *testing.T) {
 
 			g := fakeGenerator{llmResult: LLMResult{Questions: tt.questions, Genre: tt.llmGenre}}
 
-			if err := NewMaker(&g, pool).Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+			if err := NewMaker(&g, pool, &fakeLimiter{}).Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 				t.Fatalf("Make: %v", err)
 			}
 

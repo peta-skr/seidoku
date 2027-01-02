@@ -12,13 +12,14 @@ import (
 
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/question"
+	"github.com/peta-skr/seidoku/backend/internal/quota"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
 
 // ArticleService は、ArticleHandler が使う記事の処理。本物は *article.Service。
 // interface で受け取るのは、テストで決まった記事やエラーを返す偽物に差し替えるため。
 type ArticleService interface {
-	RegisterByURL(ctx context.Context, rawURL string) (article.Article, error)
+	RegisterByURL(ctx context.Context, userID, rawURL string) (article.Article, error)
 	Get(ctx context.Context, id string) (article.Article, error)
 	List(ctx context.Context) ([]article.ListItem, error)
 }
@@ -168,6 +169,10 @@ var (
 	apiErrTooLarge        = apiError{http.StatusUnprocessableEntity, "too_large", "ページが大きすぎるため、登録できません。"}
 	apiErrContentNotFound = apiError{http.StatusUnprocessableEntity, "content_not_found", "ページから記事の本文を見つけられませんでした。"}
 
+	// LLM を呼ぶ回数の上限に達した（429）。時間がたつと、また登録できる
+	apiErrDailyLimit   = apiError{http.StatusTooManyRequests, "daily_limit_reached", "今日登録できるのは、3回までです。日本時間の0時を過ぎると、また登録できます。"}
+	apiErrMonthlyLimit = apiError{http.StatusTooManyRequests, "monthly_limit_reached", "今月は、全員で登録できる回数の上限に達しました。来月になると、また登録できます。記事を読むことと、答えることは、そのままできます。"}
+
 	// 記事がない（404）
 	apiErrArticleNotFound = apiError{http.StatusNotFound, "article_not_found", "記事が見つかりませんでした。"}
 
@@ -183,6 +188,7 @@ const requestBodyLimitByte = 1 << 20
 
 // Register は POST /articles の入り口。{"url": ...} を受け取り、その URL の記事を登録して返す。
 // もう登録してある記事でも、新しく登録した記事でも、同じ 200 と記事を返す。
+// requireLogin を通して使う。LLM を呼んだ回数を、ログインした人の分として数えるため。
 // 失敗したときは、種類に合うステータスと errResponse を返す。
 func (h *ArticleHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req registerRequest
@@ -197,7 +203,7 @@ func (h *ArticleHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	registered, err := h.service.RegisterByURL(r.Context(), req.URL)
+	registered, err := h.service.RegisterByURL(r.Context(), currentUserID(r), req.URL)
 	if err != nil {
 
 		apiErr := newRegisterError(err)
@@ -430,6 +436,13 @@ func newRegisterError(err error) apiError {
 
 	if errors.Is(err, urlnorm.ErrInvalidURL) {
 		return apiErrInvalidURL
+	}
+
+	if errors.Is(err, quota.ErrDailyLimit) {
+		return apiErrDailyLimit
+	}
+	if errors.Is(err, quota.ErrMonthlyLimit) {
+		return apiErrMonthlyLimit
 	}
 
 	if errors.As(err, &fe) {

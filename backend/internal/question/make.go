@@ -20,22 +20,31 @@ const (
 	tooLongFailureReason = "記事が長すぎるため、問いを作れませんでした。"
 )
 
+// callLimiter は、LLM を呼ぶ回数の上限を守る係。実物は quota.Limiter で、main.go が渡す。
+type callLimiter interface {
+	// Take は、userID の利用者が LLM を1回呼ぶことを残す。上限に達していたら、エラーを返す
+	Take(ctx context.Context, userID string) error
+}
+
 // Maker は、記事の本文から問いを作って保存する流れ（生成、検証、保存）をまとめる。
-// 起動してから変わらないもの（生成の部品と DB の接続）を持つ。
+// 起動してから変わらないもの（生成の部品、DB の接続、回数の上限を守る係）を持つ。
 type Maker struct {
 	generator Generator
 	pool      *pgxpool.Pool
+	limiter   callLimiter
 }
 
-// NewMaker は、g で問いの候補を作り、p の DB に保存する Maker を返す。
-func NewMaker(g Generator, p *pgxpool.Pool) *Maker {
+// NewMaker は、g で問いの候補を作り、p の DB に保存する Maker を返す。g を呼ぶ回数は、l で数える。
+func NewMaker(g Generator, p *pgxpool.Pool, l callLimiter) *Maker {
 	return &Maker{
 		generator: g,
 		pool:      p,
+		limiter:   l,
 	}
 }
 
 // Make は、articleID の記事の問いを、title と content から作って保存する。
+// LLM を呼んだ回数は、userID の利用者の分として数える。本文が長すぎて LLM を呼ばなかったときは、数えない。
 //
 // 記事に結果が残ったら、nil を返す。結果は、次のどちらか。
 //   - 問いを作れた：検証を通った問いと、記事のジャンルを保存する。LLM が一覧にないジャンルを返したときは、問いだけを保存する
@@ -46,13 +55,19 @@ func NewMaker(g Generator, p *pgxpool.Pool) *Maker {
 // どちらの結果になったかは返さないので、呼ぶ側は、記事を DB から読み直して知る。
 //
 // 次のときはエラーを返し、記事には何も残さない。次に呼ばれたときに、またやり直せる。
+//   - 回数の上限に達していたか、回数を残せなかった：LLM は呼ばない。上限を守る係のエラーを、そのまま返す
 //   - 生成に失敗した（モデルが断ったときを除く）：errors.As で *GenerateError を取り出し、Kind で種類を見る
 //   - 保存に失敗した（articleID の記事がないときを含む）
-func (m *Maker) Make(ctx context.Context, articleID, title, content string) error {
+func (m *Maker) Make(ctx context.Context, userID, articleID, title, content string) error {
 	// 長すぎる本文は、生成を呼ばずに、理由を残して終わる
 	contentCount := utf8.RuneCountInString(content)
 	if contentCount > maxContentChars {
 		return SaveFailureReason(ctx, m.pool, articleID, tooLongFailureReason)
+	}
+
+	// 呼ぶ前に数える。あとで数えると、問いができる前に次々と登録されたときに、上限を超えて呼んでしまう
+	if err := m.limiter.Take(ctx, userID); err != nil {
+		return err
 	}
 
 	// 問いの候補を作成

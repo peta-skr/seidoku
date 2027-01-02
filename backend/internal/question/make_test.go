@@ -35,9 +35,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -83,9 +83,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -126,9 +126,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -160,9 +160,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -190,9 +190,9 @@ func TestMake(t *testing.T) {
 			err: &GenerateError{Kind: GenerateRefused},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -232,9 +232,9 @@ func TestMake(t *testing.T) {
 					err: &GenerateError{Kind: tt.kind},
 				}
 
-				maker := NewMaker(&g, pool)
+				maker := NewMaker(&g, pool, &fakeLimiter{})
 
-				err := maker.Make(ctx, articleID, "Go の context", verifyTestContent)
+				err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent)
 				var ge *GenerateError
 				if !errors.As(err, &ge) {
 					t.Fatalf("Make: %v", err)
@@ -256,12 +256,12 @@ func TestMake(t *testing.T) {
 		articleID := insertTestArticle(t, ctx, pool, "a")
 
 		g := fakeGenerator{}
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
 		// 上限を1字超える本文を作る
 		content := strings.Repeat("あ", maxContentChars+1)
 
-		if err := maker.Make(ctx, articleID, "長い記事", content); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "長い記事", content); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -289,12 +289,12 @@ func TestMake(t *testing.T) {
 		articleID := insertTestArticle(t, ctx, pool, "a")
 
 		g := fakeGenerator{}
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
 		// ちょうど上限の本文を作る
 		content := strings.Repeat("あ", maxContentChars)
 
-		if err := maker.Make(ctx, articleID, "長い記事", content); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "長い記事", content); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -323,9 +323,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		if err := maker.Make(ctx, articleID, "Go の context", verifyTestContent); err != nil {
+		if err := maker.Make(ctx, makeTestUserID, articleID, "Go の context", verifyTestContent); err != nil {
 			t.Fatalf("Make: %v", err)
 		}
 
@@ -357,9 +357,9 @@ func TestMake(t *testing.T) {
 			},
 		}
 
-		maker := NewMaker(&g, pool)
+		maker := NewMaker(&g, pool, &fakeLimiter{})
 
-		err := maker.Make(ctx, unknownArticleID, "Go の context", verifyTestContent)
+		err := maker.Make(ctx, makeTestUserID, unknownArticleID, "Go の context", verifyTestContent)
 		if !errors.Is(err, errArticleNotFound) {
 			t.Errorf("Make error = %v, want errArticleNotFound", err)
 		}

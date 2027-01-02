@@ -12,6 +12,7 @@ import (
 
 	"github.com/peta-skr/seidoku/backend/internal/article"
 	"github.com/peta-skr/seidoku/backend/internal/question"
+	"github.com/peta-skr/seidoku/backend/internal/quota"
 	"github.com/peta-skr/seidoku/backend/internal/urlnorm"
 )
 
@@ -22,11 +23,13 @@ type fakeArticleService struct {
 	items   []article.ListItem // List が返す記事の一覧
 	err     error              // どのメソッドも返すエラー
 	called  bool               // RegisterByURL が呼ばれたか
+	gotUser string             // RegisterByURL に渡された利用者の ID
 	gotID   string             // Get に渡された ID
 }
 
-func (a *fakeArticleService) RegisterByURL(ctx context.Context, rawURL string) (article.Article, error) {
+func (a *fakeArticleService) RegisterByURL(ctx context.Context, userID, rawURL string) (article.Article, error) {
 	a.called = true
+	a.gotUser = userID
 	return a.article, a.err
 }
 
@@ -59,10 +62,15 @@ func TestRegister(t *testing.T) {
 		}
 		h := NewArticleHandler(fake, nil)
 		rec := httptest.NewRecorder()
-		h.Register(rec, req)
+		asTestUser(h.Register)(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Errorf("Status code: %d, want 200", rec.Code)
+		}
+
+		// LLM を呼んだ回数を、ログインした人の分として数えられるか
+		if fake.gotUser != testUserID {
+			t.Errorf("RegisterByURL に渡った利用者 = %q, want %q", fake.gotUser, testUserID)
 		}
 
 		recContentType := rec.Header().Get("Content-Type")
@@ -139,6 +147,22 @@ var registerErrorTests = []struct {
 		wantStatus:  http.StatusBadRequest,
 		wantCode:    "invalid_url",
 		wantMessage: apiErrInvalidURL.message,
+	},
+
+	// LLM を呼ぶ回数の上限に達した
+	{
+		name:        "1人1日の上限に達した",
+		err:         quota.ErrDailyLimit,
+		wantStatus:  http.StatusTooManyRequests,
+		wantCode:    "daily_limit_reached",
+		wantMessage: apiErrDailyLimit.message,
+	},
+	{
+		name:        "全員で1か月の上限に達した",
+		err:         quota.ErrMonthlyLimit,
+		wantStatus:  http.StatusTooManyRequests,
+		wantCode:    "monthly_limit_reached",
+		wantMessage: apiErrMonthlyLimit.message,
 	},
 
 	// 相手に届かなかった。やり直せば通る可能性がある

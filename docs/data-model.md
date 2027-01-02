@@ -14,6 +14,7 @@
 - 更新：2026年12月30日（記事に、ジャンル（`genre`）を持たせると決めた。問いを作るときに、LLM が一覧から選ぶ）
 - 更新：2026年12月31日（`sessions` のマイグレーションを書いて、ログインの状態の持ち方、印はハッシュだけを置く、期限が切れた行は消さずに残す、と決めた）
 - 更新：2027年1月2日（`users` に GitHub の ID とユーザー名を足して、同じ人かは ID で見分ける、ユーザー名は一意にしない、と決めた。フェーズ1の利用者を消して、どちらも必ず要るようにした）
+- 更新：2027年1月2日（`llm_calls` のマイグレーションを書いて、LLM を呼んだ記録の持ち方、利用者を消しても回数は残す、と決めた）
 - 状態：決定
 - 関連：[フェーズ1の範囲](phase1-scope.md)、[ADR 0001](adr/0001-scheduling.md)、[ADR 0003](adr/0003-question-generation-llm.md)、[企画メモ 6.3](../portfolio-plan.md)
 
@@ -128,6 +129,11 @@ self_report           自己申告
   - 印は、推測できない長い文字列で、ブラウザが Cookie で持つ。データベースには、元に戻せない形（SHA-256 のハッシュ）だけを置く。データベースの中身がもれても、なりすませないようにするため
   - 期限は、最後に使ってから30日後。延ばすのは1日1回までにし、使うたびに書き込まないようにする
   - ログアウトすると、その端末の行だけを消す。期限が切れた行は、断るだけで、消さずに残す
+- **LLM を呼んだ記録**：1回呼ぶごとに1つ増える。あとから書き換えない
+  - 中身：記事を登録した利用者、呼んだ日時
+  - 1人が1日に呼んだ回数と、全員で1か月に呼んだ回数を、ここから数える（2章）
+  - 呼ぶ直前に入れる。問いを作れなかった回も残る。費用は、そのときにもかかるため
+  - 利用者を消しても、だれの分か分からない形で残す。月の回数は、利用者が減っても変わらないため
 
 ### 保存しないもの
 
@@ -147,16 +153,20 @@ self_report           自己申告
   - 2026年11月23日に v4.0.0 で確かめた。12月7日10時に Again、12月8日8時に Good を付けると、経過0日として扱われて安定度が 0.212 のまま伸びなかった（10時なら 1.887）。日付をそろえて渡すと、復習した時刻に関係なく 1.887 になった
 - 1日の記事数：自分の「go-fsrs の今の状態」のうち、作った日が今日のものを、記事ごとに数える（記事の ID を distinct で数える）
 - 今日すでに1本あれば、2本目の記事は読めて問いも埋められる。「問いを埋めたときの記録」は入れるが、「go-fsrs の今の状態」は作らない
+- LLM を呼んだ回数：1人が呼べるのは1日3回まで、全員で1か月1400回まで。1日は日本時間の0時、1か月は日本時間の1日0時で区切る。運営者は、1日の回数だけ、上限に入れない
+  - 問いができた回数ではなく、呼んだ回数を数える。もう問いがある記事を登録したときは、呼ばないので数えない
+  - 数えるのと記録を入れるのは、1つのトランザクションの中で、テーブルに鍵をかけて、1人ずつ順番に行う。別々にすると、残り1回のときに同時に来た2人が、どちらも通ってしまう
 - 日付の扱いは、出題日を計算する機能を作るときに、テストで確かめる。日本時間の0時から9時に復習しても経過日数がずれないことと、夜に評価した問いが出題日の朝に出ることを見る
 
 ## 3. テーブルの一覧
 
-ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。`users` の `github_id` と `github_login` は、[`backend/migrations/00007_add_users_github.sql`](../backend/migrations/00007_add_users_github.sql) で足した。`sessions` の定義は、[`backend/migrations/00006_create_sessions.sql`](../backend/migrations/00006_create_sessions.sql) にある。
+ほかのテーブルとのつながりは、4章の ER 図に書く。カラムの細かい定義（型、NULL を許すか）は、実装でマイグレーションを書くときに決める。`articles` と `article_urls` は決めてあり、定義は [`backend/migrations/00001_create_articles.sql`](../backend/migrations/00001_create_articles.sql) にある。`articles` の `source_url` は、[`backend/migrations/00003_add_articles_source_url.sql`](../backend/migrations/00003_add_articles_source_url.sql) で足した。`questions`、`key_points`、`evidence_quotes`、`evidence_key_points` も決めてあり、定義は [`backend/migrations/00002_create_questions.sql`](../backend/migrations/00002_create_questions.sql) にある。`users` と `question_answers` の定義は、[`backend/migrations/00004_create_question_answers.sql`](../backend/migrations/00004_create_question_answers.sql) にある。`users` の `github_id` と `github_login` は、[`backend/migrations/00007_add_users_github.sql`](../backend/migrations/00007_add_users_github.sql) で足した。`sessions` の定義は、[`backend/migrations/00006_create_sessions.sql`](../backend/migrations/00006_create_sessions.sql) にある。`llm_calls` の定義は、[`backend/migrations/00009_create_llm_calls.sql`](../backend/migrations/00009_create_llm_calls.sql) にある。
 
 | テーブル              | 1章での呼び方              | 1行が表すもの                                      |
 | --------------------- | -------------------------- | -------------------------------------------------- |
 | `users`               | 利用者                     | 利用者1人                                          |
 | `sessions`            | ログインの状態             | 1つの端末での、1回のログイン                       |
+| `llm_calls`           | LLM を呼んだ記録           | LLM の呼び出し1回                                  |
 | `articles`            | 記事                       | 登録した記事1本                                    |
 | `article_urls`        | 記事を指す URL             | 入力された URL 1つと、それが指す記事               |
 | `questions`           | 問い                       | 記事から作った問い1つ                              |
@@ -179,6 +189,7 @@ self_report           自己申告
 ```mermaid
 erDiagram
     users ||--o{ sessions : ""
+    users |o--o{ llm_calls : ""
     users ||--o{ question_answers : ""
     users ||--o{ cards : ""
     articles ||--|{ article_urls : ""
@@ -201,6 +212,10 @@ erDiagram
     sessions {
         text token_hash PK "印のハッシュ"
         uuid user_id FK
+    }
+    llm_calls {
+        uuid id PK
+        uuid user_id FK "利用者を消すと NULL"
     }
     articles {
         uuid id PK
@@ -292,6 +307,7 @@ GitHub でログインした利用者：
 - ただし、答えがある問いは消せない（`question_answers` の `question_id` は `ON DELETE RESTRICT`）。その問いがある記事も消せない。利用者が書いた答えは作り直せないので、黙って消えないようにする
 - `question_answers` の `user_id` は `ON DELETE CASCADE` にする。利用者を消すと、その人の答えも一緒に消える
 - `sessions` の `user_id` も `ON DELETE CASCADE` にする。利用者を消すと、その人のログインの状態も一緒に消え、どの端末でもログアウトした状態になる
+- `llm_calls` の `user_id` は `ON DELETE SET NULL` にする。利用者を消しても、行は残り、月の回数は減らない。だれが呼んだかは、分からなくなる
 
 要点から引用をたどるためのインデックス：
 

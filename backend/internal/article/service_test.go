@@ -25,14 +25,16 @@ type fakeMaker struct {
 
 	mu        sync.Mutex // 同時に登録するテストで、下の値への書き込みがぶつからないようにする
 	calls     int        // Make が呼ばれた回数
+	userID    string
 	articleID string
 	title     string
 	content   string
 }
 
-func (m *fakeMaker) Make(ctx context.Context, articleID, title, content string) error {
+func (m *fakeMaker) Make(ctx context.Context, userID, articleID, title, content string) error {
 	m.mu.Lock()
 	m.calls++
+	m.userID = userID
 	m.articleID = articleID
 	m.title = title
 	m.content = content
@@ -68,9 +70,9 @@ func TestRegisterByURL(t *testing.T) {
 		pool := testdb.New(t)
 		q := db.New(pool)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
-		a, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		a, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -106,16 +108,16 @@ func TestRegisterByURL(t *testing.T) {
 
 		pool := testdb.New(t)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
 		// 1回目の登録
-		gotA, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		gotA, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
 
 		// 2回目の登録
-		gotB, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		gotB, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -152,13 +154,13 @@ func TestRegisterByURL(t *testing.T) {
 		pool := testdb.New(t)
 		q := db.New(pool)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
 		inputURL := "https://" + srv.Listener.Addr().String() + "/old"
 		finalURL := "https://" + srv.Listener.Addr().String() + "/new"
 
 		// 登録
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/old")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/old")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -216,16 +218,16 @@ func TestRegisterByURL(t *testing.T) {
 		pool := testdb.New(t)
 		q := db.New(pool)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
 		// 1回目の登録
-		gotA, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		gotA, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
 
 		// 2回目の登録
-		gotB, err := svc.RegisterByURL(ctx, srv.URL+"/old")
+		gotB, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/old")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -261,10 +263,10 @@ func TestRegisterByURL(t *testing.T) {
 
 		pool := testdb.New(t)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
 		// クエリに壊れたエスケープ（%zz）があると、Normalize が ErrInvalidURL を返す
-		_, err := svc.RegisterByURL(ctx, srv.URL+"/article?a=%zz")
+		_, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article?a=%zz")
 
 		if !errors.Is(err, urlnorm.ErrInvalidURL) {
 			t.Errorf("err = %v, want urlnorm.ErrInvalidURL", err)
@@ -289,9 +291,9 @@ func TestRegisterByURL(t *testing.T) {
 
 		pool := testdb.New(t)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
-		_, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		_, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 
 		var fe *FetchError
 		if !errors.As(err, &fe) {
@@ -327,9 +329,9 @@ func TestRegisterByURL(t *testing.T) {
 
 		pool := testdb.New(t)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/old")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/old")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -372,7 +374,7 @@ func TestRegisterByURL(t *testing.T) {
 
 		pool := testdb.New(t)
 
-		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool})
+		svc := NewService(pool, newTestFetcher(), &fakeMaker{pool: pool}, &fakeLimiter{})
 
 		// i 番目の結果は results[i] と errs[i] に入れる。添字が別なので、ゴルーチンどうしで書き込みはぶつからない
 		results := make([]Article, n)
@@ -380,7 +382,7 @@ func TestRegisterByURL(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := range n {
 			wg.Go(func() {
-				results[i], errs[i] = svc.RegisterByURL(ctx, srv.URL+"/article")
+				results[i], errs[i] = svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 			})
 		}
 		wg.Wait()
@@ -426,9 +428,9 @@ func TestRegisterByURL(t *testing.T) {
 		pool := testdb.New(t)
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -438,7 +440,10 @@ func TestRegisterByURL(t *testing.T) {
 			t.Errorf("Make calls = %d, want 1", maker.calls)
 		}
 
-		// 係に、記事の ID、題、本文が渡ったか
+		// 係に、利用者の ID、記事の ID、題、本文が渡ったか
+		if maker.userID != testUserID {
+			t.Errorf("Make に渡った userID = %q, want %q", maker.userID, testUserID)
+		}
 		if maker.articleID != got.ID {
 			t.Errorf("Make に渡った articleID = %q, want %q（返った記事の ID）", maker.articleID, got.ID)
 		}
@@ -464,9 +469,9 @@ func TestRegisterByURL(t *testing.T) {
 		markGenerated(t, ctx, pool, seeded.ID, "")
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -494,9 +499,9 @@ func TestRegisterByURL(t *testing.T) {
 		markGenerated(t, ctx, pool, seeded.ID, seedFailureReason)
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -521,9 +526,9 @@ func TestRegisterByURL(t *testing.T) {
 		seeded := seedArticle(t, ctx, pool, srv.normalizedURL("/article"))
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -548,9 +553,9 @@ func TestRegisterByURL(t *testing.T) {
 
 		wantErr := errors.New("API が混んでいる")
 		maker := &fakeMaker{pool: pool, err: wantErr}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		_, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		_, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want %v", err, wantErr)
 		}
@@ -573,13 +578,13 @@ func TestRegisterByURL(t *testing.T) {
 		srv := newArticleServer(t)
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
 		// 利用者がタブを閉じたのと同じ状態にしてから呼ぶ
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/article")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/article")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -604,9 +609,9 @@ func TestRegisterByURL(t *testing.T) {
 		pool := testdb.New(t)
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-		_, err := svc.RegisterByURL(t.Context(), srv.URL+"/article")
+		_, err := svc.RegisterByURL(t.Context(), testUserID, srv.URL+"/article")
 
 		var fe *FetchError
 		if !errors.As(err, &fe) {
@@ -626,10 +631,10 @@ func TestRegisterByURL(t *testing.T) {
 		seeded := seedArticle(t, ctx, pool, srv.normalizedURL("/article"))
 
 		maker := &fakeMaker{pool: pool}
-		svc := NewService(pool, newTestFetcher(), maker)
+		svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
 		// /old は初めて見る URL なので取得し、転送されて /article に着く
-		got, err := svc.RegisterByURL(ctx, srv.URL+"/old")
+		got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/old")
 		if err != nil {
 			t.Fatalf("RegisterByURL: %v", err)
 		}
@@ -663,9 +668,9 @@ func TestRegisterByURL(t *testing.T) {
 				markGenerated(t, ctx, pool, seeded.ID, tt.reason)
 
 				maker := &fakeMaker{pool: pool}
-				svc := NewService(pool, newTestFetcher(), maker)
+				svc := NewService(pool, newTestFetcher(), maker, &fakeLimiter{})
 
-				got, err := svc.RegisterByURL(ctx, srv.URL+"/old")
+				got, err := svc.RegisterByURL(ctx, testUserID, srv.URL+"/old")
 				if err != nil {
 					t.Fatalf("RegisterByURL: %v", err)
 				}

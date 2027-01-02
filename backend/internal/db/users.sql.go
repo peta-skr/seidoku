@@ -11,6 +11,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getUserGitHubID = `-- name: GetUserGitHubID :one
+SELECT
+    github_id
+FROM
+    users
+WHERE
+    id = $1
+`
+
+// 利用者の、GitHub の ID を返す。運営者かどうかを見分けるのに使う。
+func (q *Queries) GetUserGitHubID(ctx context.Context, id pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, getUserGitHubID, id)
+	var github_id int64
+	err := row.Scan(&github_id)
+	return github_id, err
+}
+
 const upsertUser = `-- name: UpsertUser :one
 INSERT INTO
     users(

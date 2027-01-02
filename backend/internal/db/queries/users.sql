@@ -14,3 +14,13 @@ VALUES (
 ON CONFLICT (github_id) DO UPDATE SET github_login = EXCLUDED.github_login
 RETURNING id
 ;
+
+-- name: GetUserGitHubID :one
+-- 利用者の、GitHub の ID を返す。運営者かどうかを見分けるのに使う。
+SELECT
+    github_id
+FROM
+    users
+WHERE
+    id = @id
+;

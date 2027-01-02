@@ -47,3 +47,55 @@ func TestWritesOpen(t *testing.T) {
 		})
 	}
 }
+
+// 月の上限を、環境変数から決めることを確かめる。
+// テストケースの一覧は Issue #66 の1月2日のコメント（PR 4）にある。14 は、その一覧の番号。
+func TestMonthlyCallLimit(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		want    int64
+		wantErr bool
+	}{
+		{"14 環境変数がなければ、1400回", "", 1400, false},
+		{"14 環境変数の回数になる", "500", 500, false},
+		{"14 0 なら、だれも登録できない", "0", 0, false},
+		{"14 数字でなければ、エラー", "1400回", 0, true},
+		{"14 負の数なら、エラー", "-1", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("MONTHLY_LLM_CALL_LIMIT", tt.value)
+
+			got, err := monthlyCallLimit()
+			if got != tt.want || (err != nil) != tt.wantErr {
+				t.Errorf("monthlyCallLimit() = %d, %v, want %d, エラー = %t", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+// 運営者の GitHub の ID を、環境変数から読むことを確かめる。17 は、上と同じ一覧の番号。
+func TestAdminGitHubID(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		want    int64
+		wantErr bool
+	}{
+		{"17 環境変数がなければ、運営者はいない", "", 0, false},
+		{"環境変数の ID になる", "12345", 12345, false},
+		{"ユーザー名を書いたら、エラー", "octocat", 0, true},
+		{"0 なら、エラー", "0", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ADMIN_GITHUB_ID", tt.value)
+
+			got, err := adminGitHubID()
+			if got != tt.want || (err != nil) != tt.wantErr {
+				t.Errorf("adminGitHubID() = %d, %v, want %d, エラー = %t", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
