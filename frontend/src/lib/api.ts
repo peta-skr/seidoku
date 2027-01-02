@@ -12,6 +12,53 @@ export class ApiError extends Error {
   }
 }
 
+/** ログインしていないと使えない操作を、ログインしないでしたときの ApiError の code。途中でログインが切れたときも、これになる */
+export const notLoggedInCode = "not_logged_in";
+
+/** ログインしている利用者の ID を取る。ログインしていなければ null を返す。 */
+export async function getMe(): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch("/api/me");
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const body = await res.json().catch(() => null);
+
+  if (res.ok && body) {
+    return body.user_id;
+  }
+  if (body?.error) {
+    throw new ApiError(body.error.code, body.error.message);
+  }
+  throw newUnreachableError();
+}
+
+/** この端末だけ、ログアウトする。もうログインが切れていても、成功する。 */
+export async function logout(): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch("/api/logout", { method: "POST" });
+  } catch {
+    throw newUnreachableError();
+  }
+
+  // 成功したときの返事（204）には、本文がない
+  if (res.ok) {
+    return;
+  }
+
+  // Go の API が止まっていると、Next.js が JSON ではない 500 を返す。読めない返事は null にして、下で分ける
+  const body = await res.json().catch(() => null);
+
+  if (body?.error) {
+    throw new ApiError(body.error.code, body.error.message);
+  }
+  throw newUnreachableError();
+}
+
 /** POST /articles が返す記事のうち、画面で使う分。 */
 export type RegisteredArticle = {
   id: string;

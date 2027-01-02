@@ -14,7 +14,7 @@ import (
 // serveGetAnswers は、GET /articles/{id}/answers を、本番と同じパターンで登録した mux に通す（serveGet と同じ理由）。
 func serveGetAnswers(s AnswerService, articleID string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /articles/{id}/answers", NewAnswerHandler(s).Get)
+	mux.HandleFunc("GET /articles/{id}/answers", asTestUser(NewAnswerHandler(s).Get))
 
 	req := httptest.NewRequest(http.MethodGet, "/articles/"+articleID+"/answers", nil)
 	rec := httptest.NewRecorder()
@@ -38,8 +38,8 @@ func TestGetAnswers(t *testing.T) {
 
 		got := decodeGetResponse(t, serveGetAnswers(fake, getTestArticleID))
 
-		if fake.gotUser != phase1UserID {
-			t.Errorf("渡された利用者の ID = %q, want %q", fake.gotUser, phase1UserID)
+		if fake.gotUser != testUserID {
+			t.Errorf("渡された利用者の ID = %q, want %q", fake.gotUser, testUserID)
 		}
 		if fake.gotArticle != getTestArticleID {
 			t.Errorf("渡された記事の ID = %q, want %q", fake.gotArticle, getTestArticleID)

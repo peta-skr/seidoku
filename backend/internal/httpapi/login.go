@@ -38,6 +38,7 @@ type LoginService interface {
 // interface で受け取る理由は、ArticleService と同じ。
 type SessionService interface {
 	Create(ctx context.Context, userID string) (string, error)
+	Authenticate(ctx context.Context, token string) (string, error)
 	Delete(ctx context.Context, token string) error
 }
 

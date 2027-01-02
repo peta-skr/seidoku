@@ -12,15 +12,16 @@ import (
 // 登録で送る本文。閉じているから断られたのか、本文がおかしいから断られたのかを見分けるため、正しいものを送る。
 const routesTestRegisterBody = `{"url": "https://example.com/article"}`
 
-// serveRoutes は、RegisterRoutes で全部の入り口を登録した mux に、要求を1つ通す。
+// serveRoutes は、RegisterRoutes で全部の入り口を登録した mux に、ログインした人の要求を1つ通す。
 // 入り口を閉じるのは RegisterRoutes で、ハンドラ（Register や Finish）は、閉じているかどうかを知らない。
 // ハンドラを直接呼ぶと、閉じていても動いてしまうので、必ず mux を通す。
 func serveRoutes(articles *fakeArticleService, answers *fakeAnswerService, open bool, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	RegisterRoutes(mux, NewArticleHandler(articles, &fakeQuestionService{}), NewAnswerHandler(answers), NewLoginHandler(&fakeLoginService{}, &fakeSessionService{}), open)
+	RegisterRoutes(mux, NewArticleHandler(articles, &fakeQuestionService{}), NewAnswerHandler(answers), NewLoginHandler(&fakeLoginService{}, &fakeSessionService{userID: testUserID}), open)
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	addSessionCookie(req, "test-session")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec

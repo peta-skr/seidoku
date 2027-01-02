@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/peta-skr/seidoku/backend/internal/answer"
-	"github.com/peta-skr/seidoku/backend/internal/testdb"
 )
 
 // サブテストの名前の先頭の番号は、Issue #29 のテストケースの一覧の番号。
@@ -40,7 +39,7 @@ func (f *fakeAnswerService) Get(ctx context.Context, userID, articleID string) (
 // serveFinish は、POST /articles/{id}/answers を、本番と同じパターンで登録した mux に通す。
 func serveFinish(s AnswerService, articleID, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /articles/{id}/answers", NewAnswerHandler(s).Finish)
+	mux.HandleFunc("POST /articles/{id}/answers", asTestUser(NewAnswerHandler(s).Finish))
 
 	req := httptest.NewRequest(http.MethodPost, "/articles/"+articleID+"/answers", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -65,8 +64,8 @@ func TestFinish(t *testing.T) {
 		if rec.Body.Len() != 0 {
 			t.Errorf("本文 = %q, want 空", rec.Body.String())
 		}
-		if fake.gotUser != phase1UserID {
-			t.Errorf("渡された利用者の ID = %q, want %q", fake.gotUser, phase1UserID)
+		if fake.gotUser != testUserID {
+			t.Errorf("渡された利用者の ID = %q, want %q", fake.gotUser, testUserID)
 		}
 		if fake.gotArticle != getTestArticleID {
 			t.Errorf("渡された記事の ID = %q, want %q", fake.gotArticle, getTestArticleID)
@@ -109,41 +108,4 @@ func TestFinish(t *testing.T) {
 			t.Error("JSON を読めないのに、Finish が呼ばれた")
 		}
 	})
-}
-
-// 今の利用者の ID は、コードとマイグレーションの2か所にある。両方が同じことを、
-// 本物の Service と DB につないで確かめる。食い違うと、外部キーで断られて 500 になる。
-func TestFinishSavesAsPhase1User(t *testing.T) {
-	ctx := context.Background()
-	pool := testdb.New(t)
-
-	var articleID, questionID string
-	err := pool.QueryRow(ctx,
-		`WITH a AS (
-			INSERT INTO articles (final_url, source_url, title, content, content_hash)
-			VALUES ('https://example.com/a', 'https://example.com/a', '題', '本文', 'hash') RETURNING id
-		)
-		INSERT INTO questions (article_id, position, body) SELECT id, 1, '問い' FROM a
-		RETURNING article_id::text, id::text`,
-	).Scan(&articleID, &questionID)
-	if err != nil {
-		t.Fatalf("insert article and question: %v", err)
-	}
-
-	body := fmt.Sprintf(`{"answers": [{"question_id": %q, "answer": "答え", "gave_up": false}]}`, questionID)
-	rec := serveFinish(answer.NewService(pool), articleID, body)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("Status code: %d, want 204\n本文: %s", rec.Code, rec.Body.String())
-	}
-
-	var saved string
-	err = pool.QueryRow(ctx,
-		"SELECT answer FROM question_answers WHERE user_id = $1 AND question_id = $2", phase1UserID, questionID,
-	).Scan(&saved)
-	if err != nil {
-		t.Fatalf("select answer: %v", err)
-	}
-	if saved != "答え" {
-		t.Errorf("answer = %q, want %q", saved, "答え")
-	}
 }

@@ -4,8 +4,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -94,10 +96,20 @@ func run() error {
 
 	httpapi.RegisterRoutes(mux, h, answerHandler, loginHandler, writesOpen())
 
+	// 全部の入り口にまとめて効かせるので、あとで足した入り口も守られる
+	origin, err := originOf(githubRedirectURL)
+	if err != nil {
+		return fmt.Errorf("GITHUB_REDIRECT_URL: %w", err)
+	}
+	handler, err := httpapi.ProtectCrossOrigin(mux, origin)
+	if err != nil {
+		return err
+	}
+
 	// ReadHeaderTimeout は、ヘッダーをいつまでも送り終えない接続で、サーバーの接続を埋められないようにするため
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -120,6 +132,20 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// originOf は、rawURL のサイトの部分（https://example.com の形）を返す。
+// GITHUB_REDIRECT_URL は、ログインのあとにブラウザが戻ってくる、このサイトの URL。
+// その前半が、利用者が開いているサイトの住所になるので、別の環境変数を足さなくて済む。
+func originOf(rawURL string) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme == "" || u.Host == "" {
+		return "", fmt.Errorf("%q is not an absolute URL", rawURL)
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 // writesOpen は、書き込む入り口（記事の登録と、答えの記録）を開けるかを、環境変数 WRITES_OPEN から決める。

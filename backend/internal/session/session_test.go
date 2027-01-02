@@ -50,7 +50,7 @@ func insertUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool) string {
 	t.Helper()
 
 	var id string
-	if err := pool.QueryRow(ctx, "INSERT INTO users DEFAULT VALUES RETURNING id::text").Scan(&id); err != nil {
+	if err := pool.QueryRow(ctx, "INSERT INTO users (github_id, github_login) SELECT coalesce(max(github_id), 0) + 1, 'test' FROM users RETURNING id::text").Scan(&id); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
 	return id

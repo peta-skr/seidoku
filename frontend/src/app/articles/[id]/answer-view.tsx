@@ -12,15 +12,36 @@ import {
   getAnswers,
   getArticle,
   getKeyPoints,
+  notLoggedInCode,
+  type Answer,
   type AnswerRecord,
   type Article,
   type ArticleKeyPoints,
 } from "@/lib/api";
-import { isDemo } from "@/lib/demo";
-import { loadDraft, removeDraft, saveDraft } from "@/lib/draft";
+import {
+  loadDraft,
+  removeDraft,
+  saveDraft,
+  takeOverGuestDraft,
+} from "@/lib/draft";
+import { useLogin } from "@/lib/login";
 
-/** 問いを見て、読みながら答え、要点を確かめて終えるまでの画面。 */
+/** 問いを見て、読みながら答え、要点を確かめて終えるまでの画面。だれの答えを出すかが分かってから、中身を出す。 */
 export function AnswerView() {
+  const { login } = useLogin();
+
+  if (login.status === "loading") {
+    return <PageMessage>読み込んでいます。</PageMessage>;
+  }
+  if (login.status === "failed") {
+    return <PageMessage>{login.message}</PageMessage>;
+  }
+  // key を変えると、中の状態が最初からになる。ログアウトしたあとに、前の人の答えが画面に残らないようにするため
+  return <UserAnswerView key={login.userId ?? "guest"} userId={login.userId} />;
+}
+
+/** userId の利用者の答えを出す画面。ログインしていなければ userId は null で、答えはブラウザにだけ残す。 */
+function UserAnswerView({ userId }: { userId: string | null }) {
   const params = useParams<{ id: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -29,19 +50,21 @@ export function AnswerView() {
   const [step, setStep] = useState<Step>("answering");
   const [keyPoints, setKeyPoints] = useState<ArticleKeyPoints | null>(null);
   const [actionError, setActionError] = useState<string>("");
+  const [needsLogin, setNeedsLogin] = useState<boolean>(false);
+  const [finishedElsewhere, setFinishedElsewhere] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
 
   useEffect(() => {
     async function load() {
       try {
         // 両方がそろってから出す。読み終えた記事に、空の入力欄が一瞬出るのを防ぐため。
-        // デモでは、サーバーの記録を聞かない。記録にあるのは運営者の答えで、訪問者に出さないため
+        // ログインしていなければ、サーバーに記録はない
         const [article, record] = await Promise.all([
           getArticle(params.id),
-          isDemo ? null : getAnswers(params.id),
+          userId === null ? null : getAnswers(params.id),
         ]);
 
-        const restored = restore(params.id, record);
+        const restored = restore(userId, params.id, record);
 
         // 要点は保存していないので、出す問いが1つでもあれば、取り直す
         if (
@@ -62,25 +85,25 @@ export function AnswerView() {
     }
 
     load();
-  }, [params.id]);
+  }, [params.id, userId]);
 
   // 答えが変わるたびに保存する。読み終えたら、サーバーに記録があるので消す。
-  // デモでは、サーバーに記録がないので、読み終えたあとも残す
+  // ログインしていなければ、サーバーに記録がないので、読み終えたあとも残す
   useEffect(() => {
     // 読み込む前に保存すると、前に書いた答えを空で上書きしてしまう
     if (article === null) return;
 
-    if (step === "finished" && !isDemo) {
-      removeDraft(params.id);
+    if (step === "finished" && userId !== null) {
+      removeDraft(userId, params.id);
       return;
     }
-    saveDraft(params.id, {
+    saveDraft(userId, params.id, {
       answers,
       gaveUp,
       revealed: step !== "answering",
       finished: step === "finished",
     });
-  }, [params.id, article, answers, gaveUp, step]);
+  }, [params.id, userId, article, answers, gaveUp, step]);
 
   if (errorMessage !== "") {
     return <PageMessage>{errorMessage}</PageMessage>;
@@ -146,22 +169,39 @@ export function AnswerView() {
 
     setBusy(true);
     setActionError("");
+    setNeedsLogin(false);
     try {
       const list = article.questions.map((question) => ({
         question_id: question.id,
         answer: answers[question.id] ?? "",
         gave_up: gaveUp[question.id] ?? false,
       }));
-      if (!isDemo) {
+      if (userId !== null) {
         await finishArticle(params.id, list);
+
+        // 別の端末で先に終えていると、今送った答えは残らない。画面に出すものを、残っている記録に合わせる
+        const record = await getAnswers(params.id);
+        const saved = fromRecord(record);
+        setAnswers(saved.answers);
+        setGaveUp(saved.gaveUp);
+        setFinishedElsewhere(!isSameAnswers(list, record.answers));
       }
       setStep("finished");
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       setActionError(error.message);
+      setNeedsLogin(error.code === notLoggedInCode);
     } finally {
       setBusy(false);
     }
+  }
+
+  let finishedMessage = "読み終えました。書いた答えは記録してあります。";
+  if (userId === null) {
+    finishedMessage = "読み終えました。書いた答えは、このブラウザに残ります。";
+  } else if (finishedElsewhere) {
+    finishedMessage =
+      "別の端末で、もう終えています。先に書いた答えを表示しています。";
   }
 
   let answeredCount = 0;
@@ -211,11 +251,8 @@ export function AnswerView() {
         canReveal={answeredCount === article.questions.length}
         busy={busy}
         errorMessage={actionError}
-        finishedMessage={
-          isDemo
-            ? "読み終えました。書いた答えは、このブラウザに残ります。"
-            : "読み終えました。書いた答えは記録してあります。"
-        }
+        needsLogin={needsLogin}
+        finishedMessage={finishedMessage}
         onReveal={handleReveal}
         onFinish={handleFinish}
       />
@@ -226,9 +263,10 @@ export function AnswerView() {
 /**
  * 画面を開いたときの、答えと段階を決める。
  * 読み終えた記事なら、サーバーの記録から戻す。まだなら、ブラウザに置いた答えから戻す。どちらもなければ、空で始める。
- * デモでは、record は null。読み終えたかどうかも、ブラウザに置いたもので決める。
+ * ログインしていなければ、record は null。読み終えたかどうかも、ブラウザに置いたもので決める。
  */
 function restore(
+  userId: string | null,
   articleId: string,
   record: AnswerRecord | null,
 ): {
@@ -237,25 +275,51 @@ function restore(
   step: Step;
 } {
   if (record !== null && record.finished_at !== null) {
-    const answers: Record<string, string> = {};
-    const gaveUp: Record<string, boolean> = {};
-    for (const answer of record.answers) {
-      answers[answer.question_id] = answer.answer;
-      gaveUp[answer.question_id] = answer.gave_up;
-    }
-    return { answers, gaveUp, step: "finished" };
+    return { ...fromRecord(record), step: "finished" };
   }
 
-  const draft = loadDraft(articleId);
+  // ログインしないで書いた答えがあれば、続きから始められるようにする
+  if (userId !== null) {
+    takeOverGuestDraft(userId, articleId);
+  }
+
+  const draft = loadDraft(userId, articleId);
   if (draft === null) {
     return { answers: {}, gaveUp: {}, step: "answering" };
   }
 
   let step: Step = "answering";
-  if (isDemo && draft.finished) {
+  // ログインしないで終えた答えは、ログインしたあとに「終える」をもう一度押すと、サーバーに残る
+  if (userId === null && draft.finished) {
     step = "finished";
   } else if (draft.revealed) {
     step = "checking";
   }
   return { answers: draft.answers, gaveUp: draft.gaveUp, step };
+}
+
+/** サーバーの記録を、画面で持つ形に直す。 */
+function fromRecord(record: AnswerRecord): {
+  answers: Record<string, string>;
+  gaveUp: Record<string, boolean>;
+} {
+  const answers: Record<string, string> = {};
+  const gaveUp: Record<string, boolean> = {};
+  for (const answer of record.answers) {
+    answers[answer.question_id] = answer.answer;
+    gaveUp[answer.question_id] = answer.gave_up;
+  }
+  return { answers, gaveUp };
+}
+
+/** 送った答え sent が、残っている答え saved と同じか。違えば、別の端末で先に終えていたことになる。 */
+function isSameAnswers(sent: Answer[], saved: Answer[]): boolean {
+  return sent.every((a) =>
+    saved.some(
+      (b) =>
+        a.question_id === b.question_id &&
+        a.answer === b.answer &&
+        a.gave_up === b.gave_up,
+    ),
+  );
 }

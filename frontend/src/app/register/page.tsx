@@ -1,12 +1,8 @@
-import { notFound } from "next/navigation";
-import { isDemo } from "@/lib/demo";
 import { FlowSteps } from "../flow-steps";
 import { RegisterForm } from "./register-form";
 
-/** 記事を登録するページ。デモでは登録できないので、URL をじかに開かれても、ページがないものとして返す。 */
+/** 記事を登録するページ。 */
 export default function RegisterPage() {
-  if (isDemo) notFound();
-
   return (
     <main className="mx-auto w-full max-w-[948px] px-4 pt-8 pb-14 sm:px-6 sm:pt-12">
       <h1 className="text-[26px] leading-[1.4] font-bold sm:text-[34px]">

@@ -2,6 +2,27 @@ package main
 
 import "testing"
 
+// 戻ってくる URL から、よそのサイトかを見分けるのに使うサイトの場所を取り出せることを確かめる。
+func TestOriginOf(t *testing.T) {
+	tests := []struct {
+		url     string
+		want    string
+		wantErr bool
+	}{
+		{"https://seidoku.example/api/login/callback", "https://seidoku.example", false},
+		// 手元では、ポートまで含めて1つのサイトになる
+		{"http://localhost:3000/api/login/callback", "http://localhost:3000", false},
+		{"/api/login/callback", "", true},
+		{"localhost:3000/api/login/callback", "", true},
+	}
+	for _, tt := range tests {
+		got, err := originOf(tt.url)
+		if got != tt.want || (err != nil) != tt.wantErr {
+			t.Errorf("originOf(%q) = %q, %v, want %q, エラー = %t", tt.url, got, err, tt.want, tt.wantErr)
+		}
+	}
+}
+
 // 書き込む入り口を開けるのは、WRITES_OPEN が true のときだけであることを確かめる。
 // テストケースの一覧は Issue #58 の12月28日のコメントにある。サブテストの名前の先頭の番号は、その一覧の番号。
 func TestWritesOpen(t *testing.T) {

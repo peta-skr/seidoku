@@ -2,20 +2,28 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type SubmitEvent } from "react";
-import { ApiError, registerArticle } from "@/lib/api";
+import { ApiError, notLoggedInCode, registerArticle } from "@/lib/api";
+import { useLogin } from "@/lib/login";
+import { LoginLink } from "../login-link";
 
-/** 記事の URL を受け取って登録する欄。登録できたら、その記事のページへ移る。 */
+/**
+ * 記事の URL を受け取って登録する欄。登録できたら、その記事のページへ移る。
+ * 登録できるのはログインした人だけなので、していなければ、欄の代わりにログインのリンクを出す。
+ */
 export function RegisterForm() {
   const router = useRouter();
+  const { login } = useLogin();
   const [url, setUrl] = useState("");
   const [working, setWorking] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     // ブラウザがもともと持っている送信（ページの読み込み直し）を止める
     event.preventDefault();
     setWorking(true);
     setErrorMessage("");
+    setNeedsLogin(false);
 
     try {
       const article = await registerArticle(url);
@@ -30,8 +38,20 @@ export function RegisterForm() {
       // ApiError 以外は、このコードの間違い。隠さずに投げ直す
       if (!(error instanceof ApiError)) throw error;
       setErrorMessage(error.message);
+      setNeedsLogin(error.code === notLoggedInCode);
     }
     setWorking(false);
+  }
+
+  if (login.status === "ready" && login.userId === null) {
+    return (
+      <p className="mb-10">
+        記事を登録するには、ログインが要ります。
+        <LoginLink className="ml-2 font-bold text-accent underline underline-offset-4">
+          ログインする
+        </LoginLink>
+      </p>
+    );
   }
 
   return (
@@ -76,6 +96,11 @@ export function RegisterForm() {
         {errorMessage && (
           <p role="alert" className="font-semibold text-danger">
             {errorMessage}
+            {needsLogin && (
+              <LoginLink className="ml-2 text-accent underline underline-offset-4">
+                ログインする
+              </LoginLink>
+            )}
           </p>
         )}
       </div>
