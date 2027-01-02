@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/peta-skr/seidoku/backend/internal/session"
 )
 
 // テストケースの一覧は Issue #66 にある。サブテストの名前の先頭の番号は、その一覧の番号。
@@ -40,10 +42,11 @@ func (f *fakeLoginService) Login(ctx context.Context, code, verifier string) (st
 	return f.userID, f.err
 }
 
-// fakeSessionService は SessionService の偽物。渡された値を覚えておき、決めておいた印やエラーを返す。
+// fakeSessionService は SessionService の偽物。渡された値を覚えておき、決めておいた印、利用者、エラーを返す。
 type fakeSessionService struct {
 	token    string // Create が返す印
-	err      error  // Create と Delete が返すエラー
+	userID   string // Authenticate が返す利用者の ID
+	err      error  // どのメソッドも返すエラー
 	called   bool   // Create か Delete が呼ばれたか
 	gotUser  string
 	gotToken string
@@ -53,6 +56,18 @@ func (f *fakeSessionService) Create(ctx context.Context, userID string) (string,
 	f.called = true
 	f.gotUser = userID
 	return f.token, f.err
+}
+
+// Authenticate は、userID の利用者がログインしているものとして返す。userID が空なら、使えない印だったことにする。
+func (f *fakeSessionService) Authenticate(ctx context.Context, token string) (string, error) {
+	f.gotToken = token
+	if f.err != nil {
+		return "", f.err
+	}
+	if f.userID == "" {
+		return "", session.ErrSessionNotFound
+	}
+	return f.userID, nil
 }
 
 func (f *fakeSessionService) Delete(ctx context.Context, token string) error {

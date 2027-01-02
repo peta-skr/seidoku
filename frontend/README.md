@@ -6,8 +6,10 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 
 | 場所 | 中身 |
 |---|---|
-| `src/app/layout.tsx` | どのページにも共通する外側（サービス名、登録のページへのボタン、書体） |
+| `src/app/layout.tsx` | どのページにも共通する外側（サービス名、ログインと登録のボタン、書体） |
 | `src/app/theme-button.tsx`、`src/app/theme-script.tsx`、`src/lib/theme.ts` | 明るい画面と暗い画面を切り替えるボタン、選んだ色を画面を描く前に付けるスクリプト、選んだ色を置く場所の名前 |
+| `src/app/header-actions.tsx`、`src/app/login-link.tsx`、`src/app/login-failed-notice.tsx` | ログイン、ログアウト、登録のボタン、GitHub でログインするリンク、ログインに失敗したときの文 |
+| `src/lib/login.tsx` | ログインしているかをサーバーに聞いて、どの部品からも見られるようにする |
 | `src/app/page.tsx`、`src/app/article-list.tsx` | 登録した記事から、読む記事を選ぶトップページ（`/`）と、その一覧 |
 | `src/lib/search-articles.ts` | 記事の一覧から、検索の言葉に当てはまる記事を選ぶ。画面の中だけで探し、API は呼ばない |
 | `src/app/genre-picture.tsx` | 記事のカードに付ける、ジャンルの絵。ジャンルを増やしたときは、ここにも足す |
@@ -19,8 +21,7 @@ seidoku の画面（Next.js）。構成と道具を選んだ理由は [ADR 0004]
 | `src/app/articles/[id]/answer-view.tsx` | 答えるページの全体。答えの状態を持ち、API を呼び、下の部品を並べる |
 | `src/app/articles/[id]/` の `article-header.tsx`、`question-card.tsx`、`action-bar.tsx`、`page-message.tsx` | 見た目だけの部品。状態は持たず、渡された値だけで表示が決まる |
 | `src/lib/api.ts` | Go の API を呼ぶ関数 |
-| `src/lib/draft.ts` | 書いている途中の答えを、ブラウザ（localStorage）に保存する関数。デモでは、読み終えたあとの答えも置く |
-| `src/lib/demo.ts` | デモとして動かすかを、環境変数から決める |
+| `src/lib/draft.ts` | 書いている途中の答えを、利用者ごとに分けて、ブラウザ（localStorage）に保存する関数。ログインしていなければ、読み終えたあとの答えも置く |
 | `src/app/globals.css` | 画面で使う色と書体の名前。明るい画面と暗い画面の色を、並べて書く |
 | `next.config.ts` | `/api/...` を Go の API へ流す設定 |
 
@@ -50,4 +51,4 @@ npm audit --audit-level=high
 
 API を `http://localhost:8080` 以外に立てたときは、環境変数 `API_ORIGIN` で場所を渡す。`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
 
-ほかの人に触ってもらうデモとして動かすときは、環境変数 `NEXT_PUBLIC_DEMO=true` を渡す。トップページから登録のボタンがなくなり、登録のページも開けなくなる。書いた答えは、API に送らず、ブラウザにだけ置く。`true` 以外の値と、設定がないときは、デモにならない。これも、`npm run build` で作ったものを動かすときは、ビルドのときの値が使われる。
+ログインしていない人には、登録のボタンを出さない。書いた答えは、API に送らず、ブラウザにだけ置く。ログインしてから同じ記事を開くと、その答えが入っていて、「終える」をもう一度押すと記録される。ログインを試すには、[backend/README.md](../backend/README.md) の「GitHub でのログイン」の設定が要る。

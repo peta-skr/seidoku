@@ -1,4 +1,5 @@
 import { LineIcon } from "@/app/line-icon";
+import { LoginLink } from "@/app/login-link";
 
 /**
  * 画面の段階。
@@ -20,6 +21,8 @@ type ActionBarProps = {
   busy: boolean;
   /** 失敗したときに見せる文。なければ空文字 */
   errorMessage: string;
+  /** ログインが切れて失敗したか。true なら、失敗の文の隣に、ログインのリンクを出す */
+  needsLogin: boolean;
   /** 読み終えたあとに見せる文 */
   finishedMessage: string;
   /** 「答えを見る」を押すと呼ばれる */
@@ -36,6 +39,7 @@ export function ActionBar({
   canReveal,
   busy,
   errorMessage,
+  needsLogin,
   finishedMessage,
   onReveal,
   onFinish,
@@ -91,6 +95,11 @@ export function ActionBar({
         {errorMessage !== "" && (
           <p role="alert" className="w-full font-semibold text-danger">
             {errorMessage}
+            {needsLogin && (
+              <LoginLink className="ml-2 text-accent underline underline-offset-4">
+                ログインする
+              </LoginLink>
+            )}
           </p>
         )}
       </div>

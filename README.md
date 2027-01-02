@@ -171,16 +171,11 @@ WRITES_OPEN=true go run ./cmd/server
 # 別の端末で確かめる。ok と返る
 curl http://localhost:8080/healthz
 
-# 記事を登録して、問いを作る。記事の ID と題が返る。
-# 本物の Claude の API を呼ぶので、サーバーを起動する端末に ANTHROPIC_API_KEY が要る（なければ ant auth login のサインインを使う）。
-# 数十秒かかり、記事1本で 0.07〜0.19 ドルほどの費用がかかる
-curl -X POST http://localhost:8080/articles -H "Content-Type: application/json" -d '{"url": "https://go.dev/blog/context"}'
-
-# 記事と問いを見る。<id> には、登録したときに返った記事の ID を入れる
-curl http://localhost:8080/articles/<id>
+# 登録してある記事の一覧を見る
+curl http://localhost:8080/articles
 ```
 
-画面から使うときは、サーバーを起動したまま、別の端末で、リポジトリの直下から次を流す。
+記事を登録するには、画面からログインする。サーバーを起動したまま、別の端末で、リポジトリの直下から次を流す。
 
 ```sh
 cd frontend
@@ -189,6 +184,8 @@ npm ci
 # http://localhost:3000 で開く
 npm run dev
 ```
+
+記事を登録すると、本物の Claude の API を呼んで問いを作る。サーバーを起動する端末に `ANTHROPIC_API_KEY` が要る（なければ `ant auth login` のサインインを使う）。数十秒かかり、記事1本で 0.07〜0.19 ドルほどの費用がかかる。
 
 マイグレーションの足し方や sqlc のコードの生成は [backend/README.md](backend/README.md) に、画面の動かし方は [frontend/README.md](frontend/README.md) にある。
 
